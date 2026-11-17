@@ -2,6 +2,7 @@
 
 S3method("[",deepData)
 S3method(length,deepData)
+export(fingerprintDeepData)
 export(fitEstimator)
 export(predictDeepEstimator)
 export(prepareDeepData)

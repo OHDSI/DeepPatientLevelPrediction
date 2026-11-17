@@ -52,7 +52,11 @@ createDeepModelSettings <- function(modelClass,
       prepareData = "DeepPatientLevelPrediction::prepareDeepData",
       train = "DeepPatientLevelPrediction::trainDeepEstimator",
       predict = "DeepPatientLevelPrediction::predictDeepEstimator",
-      saveType = "DeepPatientLevelPrediction::saveLoadDeepEstimator"
+      saveType = "DeepPatientLevelPrediction::saveLoadDeepEstimator",
+      # an interrupted search resumes where it stopped, for the same data and
+      # settings
+      resumeSearch = TRUE,
+      fingerprint = "DeepPatientLevelPrediction::fingerprintDeepData"
     )
   )
   structure(list(param = param, settings = settings), class = "modelSettings")
