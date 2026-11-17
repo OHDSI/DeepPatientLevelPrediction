@@ -33,7 +33,7 @@ Imports:
     Andromeda (> 1.0.0),
     dplyr,
     ParallelLogger (>= 2.0.0),
-    PatientLevelPrediction (>= 6.6.0),
+    PatientLevelPrediction (>= 6.7.0),
     R6,
     reticulate (>= 1.41),
     rlang (>= 1.0.0),
@@ -49,6 +49,8 @@ Suggests:
     rmarkdown,
     RSQLite,
     testthat
+Remotes:
+    ohdsi/PatientLevelPrediction@develop
 Encoding: UTF-8
 Language: en-US
 Config/testthat/edition: 3
