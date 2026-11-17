@@ -2,10 +2,18 @@ DeepPatientLevelPrediction 2.4.0.9999
 ======================
 
 New features
+- Fit the models through `PatientLevelPrediction`'s model interface, which needs `PatientLevelPrediction` 6.7.0. The model settings are in its layout: `param` holds the values of each hyperparameter and `settings` the model's settings and the hooks `prepareDeepData()`, `trainDeepEstimator()`, `predictDeepEstimator()` and `saveLoadDeepEstimator()`. `PatientLevelPrediction` runs the hyperparameter search, the cross-validation and the final fit, so:
+  - The search is set with the `hyperparameterSettings` of `runPlp()`: a grid search by default, or `createHyperparameterSettings(search = "random", sampleSize = )`. Settings that define more than 1,000 combinations give a warning.
+  - Each candidate is scored by the mean of its folds' metric instead of by pooling the folds' predictions.
+  - `createHyperparameterSettings(validation = "trainValidation")` scores each candidate on one validation fold, which `trainValidationSplit` did before.
+  - A candidate that runs out of memory is skipped with `stopCandidate()`, and the search goes on.
+  - The results database stores the model type as `"binary"` and the model, such as `"ResNet"`, as the model name.
+- Choose the best epoch and stop early on rows that each fit holds out, 10% of its training data stratified by outcome by default (`holdoutFraction` in `setEstimator()`). The epoch was chosen on the fold that also scored the candidate, and the final model then replayed that fold's epochs and learning rates on all the training data. The final model is now fitted like the candidates, so its predictions change.
+- Models saved by earlier versions still load and predict the same.
 - Add a `min_epochs` parameter to early stopping, so that training runs for at least that many epochs before it can stop early (#36).
 - Start the bias of the output layer at the log-odds of the outcome rate in the training data, controlled by `initOutputBias` in `setEstimator()` and on by default. Models with rare outcomes no longer spend their first epochs lowering all predictions to the outcome rate, which with few batches per epoch let early stopping end training before the model ranked patients. This removes most of the instability in ResNet learning curves. It applies to models with a single-logit linear `head`, and not to the learning rate search.
 - Add `gradClipNorm` and `deterministic` to `setEstimator()`. `gradClipNorm` limits the norm of the gradients at each optimizer step, and several values are tuned as hyperparameters. `deterministic` makes PyTorch use only deterministic algorithms, so that training on a GPU with the same seed and data gives the same model. Both could only be set by editing the estimator settings by hand, and deterministic training then stayed on for later fits in the same session.
-- `setRealMLP()` takes `estimatorSettings` like the other model settings, so RealMLP's learning rate, batch size, epochs, seed, early stopping, `gradClipNorm` and `deterministic` can be set and tuned. The default keeps the paper's training settings. A `scheduler` is ignored with a warning, because RealMLP follows its own learning rate schedule. `learningRate = "auto"` works too: the final model starts from the rate the learning rate finder chose, which is now recorded as `baseLR` in the learning schedule.
+- `setRealMLP()` takes `estimatorSettings` like the other model settings, so RealMLP's learning rate, batch size, epochs, seed, early stopping, `gradClipNorm` and `deterministic` can be set and tuned. The default keeps the paper's training settings. A `scheduler` is ignored with a warning, because RealMLP follows its own learning rate schedule. `learningRate = "auto"` works too.
 - `setResNet()` and `setMultiLayerPerceptron()` default to one model, as `setTransformer()` and `setRealMLP()` do. They defaulted to random searches of 100 of 154,880 and of 1,792 combinations; their help pages show those search spaces. `setResNet()` defaults to the model of `setDefaultResNet()`, and `setTransformer()` to the estimator settings of `setDefaultTransformer()`: weight decay 1e-4 and batches of 512, instead of 1e-6 and 1024.
 - A `randomSample` larger than the number of combinations uses each combination once, instead of being an error.
 - `setCustomEmbeddingModel()` and `setFinetuner()` store their init strategy as plain data, and `setCustomEmbeddingModel()` no longer starts Python. The model design now keeps the init strategy. Models saved with the strategy object still load, predict and fine-tune.
@@ -17,8 +25,6 @@ Bug fixes
 - Normalize custom embedding concept IDs for Polars 2 (#189).
 - Restore the weights of the best epoch after training. Checkpoints shared storage with the live model, so cross-validation predictions came from the last epoch.
 - Select the automatic learning rate within each fold on training data only, so that held-out outcomes no longer influence it.
-- Invalidate the training cache when the data, outcomes, folds, feature mapping, estimator settings, tuning metric, or the contents of finetuning and custom embedding files change, not only the parameter grid. Caches from earlier versions are recomputed.
-- Use the tuning metric and direction requested through `hyperparameterSettings` when selecting hyperparameters and trimming the cache. Its `search`, `sampleSize`, `randomSeed` and `generator` settings are not used, and a warning now says so; the search is set in the model settings.
 - Give tied positive and negative predictions half credit in the AUC used for early stopping and epoch selection.
 - Clear gradients between learning rate finder trials.
 - Handle a loss minimum within the first few learning rate finder steps. It failed with an `argmin` error, or picked a rate from beyond the minimum.
@@ -52,9 +58,9 @@ Bug fixes
 - Use the slopes of the ALiBi paper in `ALiBiPE`. A wrong formula gave other slopes for every number of heads but 4, for example 2^-3 to 2^-24 instead of 2^-1 to 2^-8 for 8 heads, and numbers of heads that are not a power of two failed. Saved models keep the slopes they were trained with.
 - Build `ResLayer` without dropout, which failed in `forward`.
 - Let the learning rate finder use the model's own loss and label smoothing, as training does. It failed for RealMLP in paper mode, which has two outputs.
-- Record the hyperparameter settings given to `fitEstimator()` in the model design, instead of PatientLevelPrediction's defaults.
 
 Removed
+- Remove the package's own hyperparameter search, cross-validation and final fit: `gridCvDeep()`, the replay of the learning rate schedule in the final fit, and the training cache that resumed an interrupted search. Resuming a search is planned for `PatientLevelPrediction`.
 - Remove settings that no function of the package sets, and that could only be reached by editing the model or estimator settings by hand. Models fitted with the package's own settings train and predict exactly as before.
 - Remove RealMLP's wide branch: a linear model added to the network's logit, with coefficient files to start it from, freezing of either part, an L1 penalty, weighting by the linear model's uncertainty, and starting the whole model from a file. It is kept on the branch `archive/realmlp-wide-branch`.
 - Remove the `concat_num`, `token_aggregation` and numerical bias options of ResNet and the MLP, and the `concatenate` numeric embedding mode, which only `concat_num` used.
@@ -68,6 +74,9 @@ Removed
 Deprecated
 - The `device` argument of `setRealMLP()`. Use `estimatorSettings = setEstimator(device = )`.
 - `setDefaultResNet()` and `setDefaultTransformer()`. `setResNet()` and `setTransformer()` now default to the same models.
+- `fitEstimator()`. Use `PatientLevelPrediction::fitPlp()` or `runPlp()`, which fit the package's models through their hooks.
+- The `hyperParamSearch`, `randomSample` and `randomSampleSeed` arguments of the model settings. Set the search with `hyperparameterSettings` in `runPlp()`. A random search given with them is still drawn when the settings are created.
+- The `trainValidationSplit` argument of `setEstimator()`, which is ignored. Use `createHyperparameterSettings(validation = "trainValidation")`.
 
 Runtime and compatibility
 - Require Python 3.11 or newer. Python 3.10 reached end-of-life in October 2026, and duckdb 2.0.0 requires Python 3.11.
