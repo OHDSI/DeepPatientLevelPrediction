@@ -7,6 +7,7 @@ New features
   - Each candidate is scored by the mean of its folds' metric instead of by pooling the folds' predictions.
   - `createHyperparameterSettings(validation = "trainValidation")` scores each candidate on one validation fold, which `trainValidationSplit` did before.
   - A candidate that runs out of memory is skipped with `stopCandidate()`, and the search goes on.
+  - An interrupted search resumes where it stopped when it is run again with the same data and settings, and the same `analysisPath`. The models' `fingerprintDeepData()` hook tells `PatientLevelPrediction` what counts as the same: the processed data, the settings without the device or a generated seed, and the contents of embedding and fine-tuning files. `options(plp.resumeSearch = FALSE)` turns this off.
   - The results database stores the model type as `"binary"` and the model, such as `"ResNet"`, as the model name.
 - Choose the best epoch and stop early on rows that each fit holds out, 10% of its training data stratified by outcome by default (`holdoutFraction` in `setEstimator()`). The epoch was chosen on the fold that also scored the candidate, and the final model then replayed that fold's epochs and learning rates on all the training data. The final model is now fitted like the candidates, so its predictions change.
 - Models saved by earlier versions still load and predict the same.
@@ -60,7 +61,7 @@ Bug fixes
 - Let the learning rate finder use the model's own loss and label smoothing, as training does. It failed for RealMLP in paper mode, which has two outputs.
 
 Removed
-- Remove the package's own hyperparameter search, cross-validation and final fit: `gridCvDeep()`, the replay of the learning rate schedule in the final fit, and the training cache that resumed an interrupted search. Resuming a search is planned for `PatientLevelPrediction`.
+- Remove the package's own hyperparameter search, cross-validation and final fit: `gridCvDeep()`, the replay of the learning rate schedule in the final fit, and the training cache. `PatientLevelPrediction` resumes an interrupted search instead.
 - Remove settings that no function of the package sets, and that could only be reached by editing the model or estimator settings by hand. Models fitted with the package's own settings train and predict exactly as before.
 - Remove RealMLP's wide branch: a linear model added to the network's logit, with coefficient files to start it from, freezing of either part, an L1 penalty, weighting by the linear model's uncertainty, and starting the whole model from a file. It is kept on the branch `archive/realmlp-wide-branch`.
 - Remove the `concat_num`, `token_aggregation` and numerical bias options of ResNet and the MLP, and the `concatenate` numeric embedding mode, which only `concat_num` used.
