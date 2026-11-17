@@ -40,9 +40,7 @@ setDefaultResNet <- function(estimatorSettings =
     "defaults to the same model.",
     call. = FALSE
   )
-  resnetSettings <- setResNet(estimatorSettings = estimatorSettings)
-  attr(resnetSettings, "settings")$name <- "defaultResnet"
-  return(resnetSettings)
+  setResNet(estimatorSettings = estimatorSettings)
 }
 
 
@@ -55,7 +53,8 @@ setDefaultResNet <- function(estimatorSettings =
 #' [Gorishniy et al. (2021)](https://arxiv.org/abs/2106.11959).
 #'
 #' The defaults define one model, selected for patient-level prediction tasks.
-#' To search hyperparameters, give several values; the example shows the
+#' To search hyperparameters, give several values; `PatientLevelPrediction`
+#' searches them as its hyperparameter settings say. The example shows the
 #' search space that the package used to search by default.
 #'
 #' @param numLayers Number of residual layers.
@@ -68,12 +67,11 @@ setDefaultResNet <- function(estimatorSettings =
 #'   each residual layer.
 #' @param sizeEmbedding Embedding dimension.
 #' @param estimatorSettings Estimator settings created by [setEstimator()].
-#' @param hyperParamSearch Hyperparameter-search strategy, either `"random"`
-#'   or `"grid"`.
-#' @param randomSample Number of combinations sampled when
-#'   `hyperParamSearch = "random"`. If there are fewer combinations, each is
-#'   used once.
-#' @param randomSampleSeed Random seed used when sampling combinations.
+#' @param hyperParamSearch,randomSample,randomSampleSeed Deprecated. Set the
+#'   search with `hyperparameterSettings =
+#'   PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`. A
+#'   random search given with these is still drawn from the combinations when
+#'   the settings are created.
 #'
 #' @return A `modelSettings` object for use with `PatientLevelPrediction`.
 #'
@@ -81,7 +79,7 @@ setDefaultResNet <- function(estimatorSettings =
 #' # one model, with the default hyperparameters
 #' resnetSettings <- setResNet()
 #'
-#' # a random search over 100 of the 154,880 combinations of this space
+#' # a search space of 154,880 combinations
 #' resnetSearch <- setResNet(
 #'   numLayers = 1:8,
 #'   sizeHidden = 2^(6:10),
@@ -94,11 +92,13 @@ setDefaultResNet <- function(estimatorSettings =
 #'     weightDecay = c(1e-6, 1e-3),
 #'     batchSize = 1024,
 #'     epochs = 30
-#'   ),
-#'   hyperParamSearch = "random",
-#'   randomSample = 100,
-#'   randomSampleSeed = 42
+#'   )
 #' )
+#' # fit a random search of 100 of its combinations with
+#' # PatientLevelPrediction::runPlp(..., hyperparameterSettings =
+#' #   PatientLevelPrediction::createHyperparameterSettings(
+#' #     search = "random", sampleSize = 100, randomSeed = 42
+#' #   ))
 #' @export
 setResNet <- function(numLayers = 6,
                       sizeHidden = 512,
@@ -115,8 +115,8 @@ setResNet <- function(numLayers = 6,
                           epochs = 50,
                           seed = NULL
                         ),
-                      hyperParamSearch = "random",
-                      randomSample = 100,
+                      hyperParamSearch = NULL,
+                      randomSample = NULL,
                       randomSampleSeed = NULL) {
   checkIsClass(numLayers, c("integer", "numeric"))
   checkHigherEqual(numLayers, 1)
@@ -145,7 +145,7 @@ setResNet <- function(numLayers = 6,
   )
 
   createDeepModelSettings(
-    modelType = "ResNet",
+    modelClass = "ResNet",
     paramGrid = paramGrid,
     estimatorSettings = estimatorSettings,
     hyperParamSearch = hyperParamSearch,

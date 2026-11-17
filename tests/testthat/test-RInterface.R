@@ -17,7 +17,7 @@ test_that("package loading and settings do not initialize Python", {
   embeddingFile <- withr::local_tempfile(fileext = ".pt", lines = "")
   customEmbeddingSettings <- setCustomEmbeddingModel(embeddingFile)
   expect_equal(
-    customEmbeddingSettings$estimatorSettings$initStrategy,
+    customEmbeddingSettings$settings$estimatorSettings$initStrategy,
     list(
       name = "customEmbedding",
       embeddingClass = "CustomEmbeddings",
@@ -120,8 +120,7 @@ test_that("model constructors create PLP model settings in R", {
     sizeHidden = 16,
     dropout = 0.1,
     sizeEmbedding = 8,
-    estimatorSettings = estimator,
-    randomSample = 1
+    estimatorSettings = estimator
   )
   resnet <- setResNet(
     numLayers = 1,
@@ -130,16 +129,14 @@ test_that("model constructors create PLP model settings in R", {
     residualDropout = 0.1,
     hiddenDropout = 0.1,
     sizeEmbedding = 8,
-    estimatorSettings = estimator,
-    randomSample = 1
+    estimatorSettings = estimator
   )
   transformer <- setTransformer(
     numBlocks = 1,
     dimToken = 8,
     numHeads = 2,
     dimHidden = 16,
-    estimatorSettings = estimator,
-    randomSample = 1
+    estimatorSettings = estimator
   )
   realMlp <- setRealMLP(
     numLayers = 1,
@@ -151,10 +148,10 @@ test_that("model constructors create PLP model settings in R", {
   expect_s3_class(resnet, "modelSettings")
   expect_s3_class(transformer, "modelSettings")
   expect_s3_class(realMlp, "modelSettings")
-  expect_equal(mlp$modelType, "MultiLayerPerceptron")
-  expect_equal(resnet$modelType, "ResNet")
-  expect_equal(transformer$modelType, "Transformer")
-  expect_equal(realMlp$modelType, "RealMLP")
+  expect_equal(mlp$settings$modelClass, "MultiLayerPerceptron")
+  expect_equal(resnet$settings$modelClass, "ResNet")
+  expect_equal(transformer$settings$modelClass, "Transformer")
+  expect_equal(realMlp$settings$modelClass, "RealMLP")
 })
 
 test_that("default and temporal model settings are available without Python", {
@@ -170,34 +167,12 @@ test_that("default and temporal model settings are available without Python", {
     )
   )
 
-  expect_equal(defaultResnet$param[[1]]$numLayers, 6)
-  expect_equal(defaultTransformer$param[[1]]$numBlocks, 3)
-  expect_true(isTRUE(attr(temporalTransformer$param, "temporalModel")))
+  expect_equal(defaultResnet$param$numLayers, 6)
+  expect_equal(defaultTransformer$param$numBlocks, 3)
   expect_equal(
-    attr(temporalTransformer$param, "temporalSettings")$maxSequenceLength,
+    temporalTransformer$settings$temporalSettings$maxSequenceLength,
     128L
   )
-})
-
-test_that("training cache persists R objects", {
-  cacheDirectory <- withr::local_tempdir()
-  cache <- trainingCache$new(cacheDirectory)
-  parameters <- list(list(sizeHidden = 16), list(sizeHidden = 32))
-  predictions <- list(
-    list(gridPerformance = list(cvPerformance = 0.6), prediction = 1),
-    list(gridPerformance = list(cvPerformance = 0.7), prediction = 2)
-  )
-
-  expect_true(file.exists(file.path(cacheDirectory, "paramPersistence.rds")))
-  expect_false(cache$isParamGridIdentical(parameters))
-  cache$saveModelParams(parameters)
-  cache$saveGridSearchPredictions(predictions)
-  expect_true(cache$isParamGridIdentical(parameters))
-  expect_identical(cache$getGridSearchPredictions(), predictions)
-  expect_true(cache$isFull())
-
-  restored <- trainingCache$new(cacheDirectory)
-  expect_identical(restored$getGridSearchPredictions(), predictions)
 })
 
 test_that("an unknown init strategy is an error", {
@@ -283,15 +258,15 @@ test_that("setEstimator checks the gradient clipping and deterministic settings"
 
 test_that("model settings reject an unknown search type and dropout outside [0, 1)", {
   settings <- list(
-    ResNet = function(...) setResNet(randomSample = 1, ...),
-    MultiLayerPerceptron = function(...) setMultiLayerPerceptron(randomSample = 1, ...),
+    ResNet = function(...) setResNet(...),
+    MultiLayerPerceptron = function(...) setMultiLayerPerceptron(...),
     Transformer = function(...) setTransformer(...),
     RealMLP = function(...) setRealMLP(...)
   )
   for (name in names(settings)) {
     # a misspelled "random" ran the whole grid
     expect_error(
-      settings[[name]](hyperParamSearch = "randon"),
+      suppressWarnings(settings[[name]](hyperParamSearch = "randon")),
       'hyperParamSearch has incorrect value. It must be one of: "random", "grid"',
       fixed = TRUE
     )

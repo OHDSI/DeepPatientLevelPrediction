@@ -15,39 +15,40 @@ test_that("setRealMLP settings are created correctly", {
   )
 
   expect_s3_class(settings, "modelSettings")
-  expect_equal(settings$modelType, "RealMLP")
-  expect_equal(settings$fitFunction, "DeepPatientLevelPrediction::fitEstimator")
+  expect_equal(settings$settings$modelClass, "RealMLP")
+  expect_equal(settings$settings$train, "DeepPatientLevelPrediction::trainDeepEstimator")
   # the paper's training settings are the default estimator settings
-  expect_equal(settings$estimatorSettings$learningRate, 2e-3)
-  expect_equal(settings$estimatorSettings$weightDecay, 0.02)
-  expect_equal(settings$estimatorSettings$batchSize, 256L)
-  expect_equal(settings$estimatorSettings$epochs, 256L)
-  expect_equal(settings$estimatorSettings$metric, "loss")
-  expect_null(settings$estimatorSettings$earlyStopping)
-  expect_true(isDelayedNull(settings$estimatorSettings$scheduler))
+  expect_equal(settings$settings$estimatorSettings$learningRate, 2e-3)
+  expect_equal(settings$settings$estimatorSettings$weightDecay, 0.02)
+  expect_equal(settings$settings$estimatorSettings$batchSize, 256L)
+  expect_equal(settings$settings$estimatorSettings$epochs, 256L)
+  expect_equal(settings$settings$estimatorSettings$metric, "loss")
+  expect_null(settings$settings$estimatorSettings$earlyStopping)
+  expect_true(isDelayedNull(settings$settings$estimatorSettings$scheduler))
   # RealMLP's own training settings are model parameters
   for (name in c("beta2", "eps", "labelSmoothing", "lrSchedule", "scalingLrMult",
                  "dataDependentInit", "dataDependentInitMode")) {
-    expect_null(settings$estimatorSettings[[name]])
+    expect_null(settings$settings$estimatorSettings[[name]])
   }
-  expect_equal(settings$param[[1]]$labelSmoothing, 0.05)
-  expect_equal(settings$param[[1]]$scalingLrMult, 6.0)
-  expect_equal(settings$param[[1]]$biasLrMult, 0.1)
-  expect_equal(settings$param[[1]]$actLrMult, 0.1)
-  expect_equal(settings$param[[1]]$embeddingLrMult, 0.1)
-  expect_equal(settings$param[[1]]$dataDependentInitMode, "paper_lsuv")
-  expect_equal(settings$param[[1]]$dataDependentInitTargetVar, 1.0)
-  expect_equal(settings$param[[1]]$dataDependentInitMaxRows, 65536L)
-  expect_equal(settings$param[[1]]$dataDependentInitGainClip, 10.0)
-  expect_equal(settings$param[[1]]$dataDependentInitBiasRefitSteps, 2L)
-  expect_true(settings$param[[1]]$paperMode)
-  expect_equal(settings$param[[1]]$numericEmbeddingMode, "pbld")
-  expect_equal(settings$param[[1]]$numericNumFrequencies, 6L)
-  expect_equal(settings$param[[1]]$numericPeriodicInitStd, 0.2)
-  expect_equal(settings$param[[1]]$numericPbldHiddenDim, 12L)
-  expect_equal(settings$param[[1]]$numericPbldEmbeddingDim, 5L)
-  expect_equal(settings$param[[1]]$tokenAggregation, "sum")
-  expect_equal(settings$param[[1]]$featureScaleMode, "scalar")
+  expect_equal(settings$param$labelSmoothing, 0.05)
+  expect_equal(settings$param$scalingLrMult, 6.0)
+  expect_equal(settings$param$biasLrMult, 0.1)
+  expect_equal(settings$param$actLrMult, 0.1)
+  expect_equal(settings$param$embeddingLrMult, 0.1)
+  expect_equal(settings$param$dataDependentInitMode, "paper_lsuv")
+  expect_equal(settings$param$dataDependentInitTargetVar, 1.0)
+  expect_equal(settings$param$dataDependentInitMaxRows, 65536L)
+  expect_equal(settings$param$dataDependentInitGainClip, 10.0)
+  expect_equal(settings$param$dataDependentInitBiasRefitSteps, 2L)
+  expect_true(settings$param$paperMode)
+  expect_equal(settings$param$numericEmbeddingMode, "pbld")
+  expect_equal(settings$param$numericNumFrequencies, 6L)
+  expect_equal(settings$param$numericPeriodicInitStd, 0.2)
+  expect_equal(settings$param$numericPbldHiddenDim, 12L)
+  expect_equal(settings$param$numericPbldEmbeddingDim, 5L)
+  candidate <- completeModelParameters(firstCandidate(settings))
+  expect_equal(candidate$tokenAggregation, "sum")
+  expect_equal(candidate$featureScaleMode, "scalar")
 })
 
 test_that("setRealMLP expands vector parameters into grid combinations", {
@@ -63,20 +64,22 @@ test_that("setRealMLP expands vector parameters into grid combinations", {
     featureScaleMode = "auto"
   )
 
-  expect_equal(length(settings$param), 64L)
-  expect_true(all(vapply(settings$param, function(x) length(x$numLayers), integer(1)) == 1L))
-  expect_true(all(vapply(settings$param, function(x) length(x$sizeHidden), integer(1)) == 1L))
-  expect_true(all(vapply(settings$param, function(x) length(x$dropout), integer(1)) == 1L))
-  expect_true(all(vapply(settings$param, function(x) length(x$numericEmbeddingMode), integer(1)) == 1L))
-  expect_true(all(vapply(settings$param, function(x) length(x$labelSmoothing), integer(1)) == 1L))
+  # the candidates of a grid search, as they are fitted
+  fitted <- lapply(candidates(settings), completeModelParameters)
+  expect_equal(length(fitted), 64L)
+  expect_true(all(vapply(fitted, function(x) length(x$numLayers), integer(1)) == 1L))
+  expect_true(all(vapply(fitted, function(x) length(x$sizeHidden), integer(1)) == 1L))
+  expect_true(all(vapply(fitted, function(x) length(x$dropout), integer(1)) == 1L))
+  expect_true(all(vapply(fitted, function(x) length(x$numericEmbeddingMode), integer(1)) == 1L))
+  expect_true(all(vapply(fitted, function(x) length(x$labelSmoothing), integer(1)) == 1L))
   expect_setequal(
-    vapply(settings$param, function(x) x$labelSmoothing, numeric(1)),
+    vapply(fitted, function(x) x$labelSmoothing, numeric(1)),
     c(0, 0.1)
   )
-  expect_false(any(vapply(settings$param, function(x) x$tokenAggregation == "auto", logical(1))))
-  expect_false(any(vapply(settings$param, function(x) x$featureScaleMode == "auto", logical(1))))
+  expect_false(any(vapply(fitted, function(x) x$tokenAggregation == "auto", logical(1))))
+  expect_false(any(vapply(fitted, function(x) x$featureScaleMode == "auto", logical(1))))
   expect_true(all(
-    vapply(settings$param, function(x) {
+    vapply(fitted, function(x) {
       if (isTRUE(x$paperMode)) {
         x$tokenAggregation == "sum"
       } else {
@@ -84,7 +87,7 @@ test_that("setRealMLP expands vector parameters into grid combinations", {
       }
     }, logical(1))
   ))
-  expect_true(all(vapply(settings$param, function(x) x$featureScaleMode == "scalar", logical(1))))
+  expect_true(all(vapply(fitted, function(x) x$featureScaleMode == "scalar", logical(1))))
 })
 
 test_that("setRealMLP takes estimator settings like the other models", {
@@ -99,17 +102,14 @@ test_that("setRealMLP takes estimator settings like the other models", {
       deterministic = TRUE
     )
   )
-  expect_equal(settings$estimatorSettings$batchSize, 64L)
-  expect_equal(settings$estimatorSettings$epochs, 3L)
-  expect_equal(settings$estimatorSettings$seed, 7L)
-  expect_equal(settings$estimatorSettings$gradClipNorm, 1)
-  expect_true(settings$estimatorSettings$deterministic)
+  expect_equal(settings$settings$estimatorSettings$batchSize, 64L)
+  expect_equal(settings$settings$estimatorSettings$epochs, 3L)
+  expect_equal(settings$settings$estimatorSettings$seed, 7L)
+  expect_equal(settings$settings$estimatorSettings$gradClipNorm, 1)
+  expect_true(settings$settings$estimatorSettings$deterministic)
   # estimator settings with several values are tuned
-  expect_length(settings$param, 2L)
-  expect_setequal(
-    vapply(settings$param, function(x) x$estimator.learningRate, numeric(1)),
-    c(1e-3, 2e-3)
-  )
+  expect_length(candidates(settings), 2L)
+  expect_setequal(settings$param$estimator.learningRate, c(1e-3, 2e-3))
 })
 
 test_that("setRealMLP ignores a scheduler with a warning", {
@@ -117,8 +117,8 @@ test_that("setRealMLP ignores a scheduler with a warning", {
     settings <- setRealMLP(estimatorSettings = setEstimator(learningRate = 2e-3)),
     "RealMLP follows its own learning-rate schedule"
   )
-  expect_true(isDelayedNull(settings$estimatorSettings$scheduler))
-  expect_null(evalEstimatorSettings(settings$estimatorSettings)$scheduler)
+  expect_true(isDelayedNull(settings$settings$estimatorSettings$scheduler))
+  expect_null(evalEstimatorSettings(settings$settings$estimatorSettings)$scheduler)
   expect_no_warning(setRealMLP())
 })
 
@@ -127,23 +127,25 @@ test_that("setRealMLP's device argument is deprecated", {
     settings <- setRealMLP(device = "cuda"),
     "`device` is deprecated"
   )
-  expect_equal(settings$estimatorSettings$device, "cuda")
+  expect_equal(settings$settings$estimatorSettings$device, "cuda")
   expect_warning(
     settings <- setRealMLP(device = function() "cpu"),
     "`device` is deprecated"
   )
-  expect_equal(evalEstimatorSettings(settings$estimatorSettings)$device, "cpu")
+  expect_equal(evalEstimatorSettings(settings$settings$estimatorSettings)$device, "cpu")
 })
 
-test_that("setRealMLP random search samples expanded grid combinations", {
-  settings <- setRealMLP(
-    numLayers = c(1L, 2L),
-    sizeHidden = c(16L, 32L),
-    dropout = c(0.1, 0.2),
-    sizeEmbedding = 8L,
-    hyperParamSearch = "random",
-    randomSample = 3L,
-    randomSampleSeed = 42L
+test_that("setRealMLP's deprecated random search samples grid combinations", {
+  expect_warning(
+    settings <- setRealMLP(
+      numLayers = c(1L, 2L),
+      sizeHidden = c(16L, 32L),
+      dropout = c(0.1, 0.2),
+      sizeEmbedding = 8L,
+      randomSample = 3L,
+      randomSampleSeed = 42L
+    ),
+    "deprecated"
   )
 
   expect_equal(length(settings$param), 3L)
@@ -420,18 +422,10 @@ test_that("RealMLP optimizer parameter groups and dynamic schedules work", {
     labelSmoothing = 0.1,
     numericEmbeddingMode = "pbld"
   )
-  settings$estimatorSettings$epochs <- 1L
-  settings$estimatorSettings$batchSize <- 64L
+  settings$settings$estimatorSettings$epochs <- 1L
+  settings$settings$settings$estimatorSettings$batchSize <- 64L
 
-  parameters <- list(
-    modelParameters = c(
-      list(feature_info = simDataset$get_feature_info(), modelType = "RealMLP"),
-      settings$param[[1]]
-    ),
-    estimatorSettings = settings$estimatorSettings
-  )
-
-  estimator <- createEstimator(parameters = parameters)
+  estimator <- estimatorFor(settings, simDataset$get_feature_info())
   groups <- estimator$optimizer$param_groups
   groupNames <- vapply(groups, function(x) reticulate::py_to_r(x$name), character(1))
   wdFactors <- vapply(groups, function(x) reticulate::py_to_r(x$wd_factor), numeric(1))
@@ -442,8 +436,8 @@ test_that("RealMLP optimizer parameter groups and dynamic schedules work", {
   expect_true("bias" %in% groupNames)
   expect_true("act" %in% groupNames)
   expect_true(any(wdFactors == 0.0))
-  expect_true(any(lrFactors == settings$param[[1]]$scalingLrMult))
-  expect_true(any(lrFactors == settings$param[[1]]$embeddingLrMult))
+  expect_true(any(lrFactors == settings$param$scalingLrMult))
+  expect_true(any(lrFactors == settings$param$embeddingLrMult))
   expect_equal(
     reticulate::py_to_r(estimator$model$numeric_embedding_mode),
     "pbld"
@@ -467,13 +461,7 @@ test_that("RealMLP passes its optimizer options to an optimizer that takes them"
       sizeHidden = 4L, numLayers = 1L, sizeEmbedding = 4L,
       estimatorSettings = estimatorSettings
     )
-    parameters <- settings$param[[1]]
-    parameters$modelType <- settings$modelType
-    parameters$feature_info <- mappedFeatureInfo()
-    createEstimator(list(
-      modelParameters = parameters,
-      estimatorSettings = settings$estimatorSettings
-    ))
+    estimatorFor(settings, mappedFeatureInfo())
   }
   estimator <- realMlpEstimator(setEstimator(learningRate = 2e-3, scheduler = NULL))
   for (group in estimator$optimizer$param_groups) {
@@ -560,18 +548,17 @@ test_that("setRealMLP rejects mean aggregation in paper mode and needs no schedu
     "can't be combined with paperMode = TRUE"
   )
   expect_no_error(setRealMLP(paperMode = TRUE, tokenAggregation = "auto"))
-  expect_null(setRealMLP()$estimatorSettings$scheduler())
+  expect_null(setRealMLP()$settings$estimatorSettings$scheduler())
 })
 
 test_that("the LR finder uses RealMLP's own loss", {
   skip_if_no_python()
   # in paper mode RealMLP has two outputs, which the plain criterion can't take
   settings <- setRealMLP(numLayers = 1, sizeHidden = 8, dropout = 0, sizeEmbedding = 8, paperMode = TRUE)
-  parameters <- settings$param[[1]]
-  parameters$modelType <- settings$modelType
-  parameters$feature_info <- simDataset$get_feature_info()
   lr <- quietly(getLR(
-    parameters = list(modelParameters = parameters, estimatorSettings = settings$estimatorSettings),
+    parameters = estimatorParameters(
+      firstCandidate(settings), settings$settings, simDataset$get_feature_info()
+    ),
     lrSettings = list(minLr = 1e-6, maxLr = 0.1, numLr = 5L, divergenceThreshold = 4),
     dataset = simDataset
   ))

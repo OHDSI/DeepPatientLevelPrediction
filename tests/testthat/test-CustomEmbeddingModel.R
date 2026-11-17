@@ -26,18 +26,11 @@ test_that("custom embeddings match float and integer concept IDs", {
         modelSettings = setResNet(
           numLayers = 1, sizeHidden = 4, hiddenFactor = 1,
           residualDropout = 0, hiddenDropout = 0, sizeEmbedding = 2,
-          estimatorSettings = setEstimator(learningRate = 0.001, seed = 42),
-          randomSample = 1
+          estimatorSettings = setEstimator(learningRate = 0.001, seed = 42)
         ),
         embeddingsClass = embeddingClass
       )
-      parameters <- settings$param[[1]]
-      parameters$modelType <- settings$modelType
-      parameters$feature_info <- featureInfo(dataReference)
-      estimator <- createEstimator(list(
-        modelParameters = parameters,
-        estimatorSettings = settings$estimatorSettings
-      ))
+      estimator <- estimatorFor(settings, featureInfo(dataReference))
 
       expect_equal(
         unlist(estimator$model$embedding$custom_indices$tolist()), c(2L, 3L)
@@ -61,17 +54,10 @@ customEmbeddingEstimator <- function(concepts, weights, conceptIds = 1:4 + 1000,
     embeddingFilePath = embeddingFile,
     modelSettings = setMultiLayerPerceptron(
       numLayers = 1, sizeHidden = 4, dropout = 0, sizeEmbedding = 2,
-      estimatorSettings = setEstimator(learningRate = 0.001, device = "cpu", seed = 42),
-      randomSample = 1
+      estimatorSettings = setEstimator(learningRate = 0.001, device = "cpu", seed = 42)
     )
   )
-  parameters <- settings$param[[1]]
-  parameters$modelType <- settings$modelType
-  parameters$feature_info <- mappedFeatureInfo(conceptIds = conceptIds, isBinary = isBinary)
-  createEstimator(list(
-    modelParameters = parameters,
-    estimatorSettings = settings$estimatorSettings
-  ))
+  estimatorFor(settings, mappedFeatureInfo(conceptIds = conceptIds, isBinary = isBinary))
 }
 
 # the patient's embedding: its tokens, pooled as the model pools them

@@ -8,7 +8,7 @@
 quickMlp <- function() {
   setMultiLayerPerceptron(
     numLayers = 1, sizeHidden = 8, dropout = 0, sizeEmbedding = 8,
-    estimatorSettings = quickEstimator(), randomSample = 1
+    estimatorSettings = quickEstimator()
   )
 }
 
@@ -48,8 +48,8 @@ expectSamePredictions <- function(roundTrip) {
 
 realMlpSettings <- function() {
   settings <- setRealMLP(numLayers = 1, sizeHidden = 8, dropout = 0, sizeEmbedding = 8)
-  settings$estimatorSettings$epochs <- 1L
-  settings$estimatorSettings$batchSize <- 64L
+  settings$settings$estimatorSettings$epochs <- 1L
+  settings$settings$estimatorSettings$batchSize <- 64L
   settings
 }
 
@@ -58,8 +58,7 @@ delayedAssign("roundTrips", local({
   models <- list(
     ResNet = setResNet(
       numLayers = 1, sizeHidden = 8, hiddenFactor = 1, residualDropout = 0,
-      hiddenDropout = 0, sizeEmbedding = 8, estimatorSettings = quickEstimator(),
-      randomSample = 1
+      hiddenDropout = 0, sizeEmbedding = 8, estimatorSettings = quickEstimator()
     ),
     MultiLayerPerceptron = quickMlp(),
     Transformer = setTransformer(

@@ -7,9 +7,11 @@
 predictDeepEstimator(plpModel, data, cohort)
 }
 \arguments{
-\item{plpModel}{A fitted \code{plpModel} or an in-memory Python estimator.}
+\item{plpModel}{A fitted \code{plpModel}, or during the hyperparameter search the
+Python estimator that \code{\link[=trainDeepEstimator]{trainDeepEstimator()}} returned.}
 
-\item{data}{A \code{plpData} object or a compatible PyTorch dataset.}
+\item{data}{A \code{plpData} object, or during the hyperparameter search some
+rows of the data that \code{\link[=prepareDeepData]{prepareDeepData()}} prepared.}
 
 \item{cohort}{A data frame containing the row identifiers to score.}
 }
@@ -18,8 +20,9 @@ A data frame containing the input cohort columns and predicted
 values in the \code{value} column.
 }
 \description{
-Applies a fitted deep learning model to prepared patient-level prediction
-data.
+Applies a fitted deep learning model to patient-level prediction data. This
+is the \code{predict} hook of the package's models for \code{PatientLevelPrediction},
+which also predicts with saved models.
 }
 \examples{
 \dontshow{if (rlang::is_installed("FeatureExtraction")) withAutoprint(\{ # examplesIf}
@@ -61,14 +64,13 @@ modelSettings <- setResNet(
   residualDropout = 0,
   hiddenDropout = 0,
   sizeEmbedding = 8,
-  hyperParamSearch = "grid",
   estimatorSettings = setEstimator(
     learningRate = 0.001, batchSize = 64, epochs = 1, seed = 42
   )
 )
 analysisPath <- tempfile("deep-plp-example-")
 dir.create(analysisPath)
-model <- fitEstimator(
+model <- PatientLevelPrediction::fitPlp(
   trainData = splitData$Train,
   modelSettings = modelSettings,
   analysisId = 1,
@@ -88,7 +90,6 @@ Andromeda::close(splitData$Test$covariateData)
 Andromeda::close(splitData$Train$covariateData)
 Andromeda::close(plpData$covariateData)
 unlink(analysisPath, recursive = TRUE)
-unlink(model$model, recursive = TRUE)
 }
 \dontshow{\}) # examplesIf}
 }

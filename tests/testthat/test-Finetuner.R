@@ -13,26 +13,29 @@ fineTunerSettings <- setFinetuner(
 
 plpModel <- PatientLevelPrediction::loadPlpModel(file.path(simFitEstimatorPath,
                                                            "plpModel"))
-modelType <- plpModel$modelDesign$modelSettings$modelType
+modelClass <- plpModel$modelDesign$modelSettings$settings$modelClass
 
 test_that("Finetuner settings work", {
-  expect_equal(fineTunerSettings$param[[1]]$modelPath,
+  expect_equal(fineTunerSettings$param$modelPath,
                file.path(simFitEstimatorPath, "plpModel"))
-  expect_equal(fineTunerSettings$estimatorSettings$device, "cpu")
-  expect_equal(fineTunerSettings$estimatorSettings$batchSize, 128)
-  expect_equal(fineTunerSettings$estimatorSettings$epochs, 1)  
-  expect_equal(fineTunerSettings$fitFunction, "DeepPatientLevelPrediction::fitEstimator")
-  expect_equal(fineTunerSettings$saveType, "file")
-  expect_equal(fineTunerSettings$modelType, modelType)
+  expect_equal(fineTunerSettings$settings$estimatorSettings$device, "cpu")
+  expect_equal(fineTunerSettings$settings$estimatorSettings$batchSize, 128)
+  expect_equal(fineTunerSettings$settings$estimatorSettings$epochs, 1)  
+  expect_equal(fineTunerSettings$settings$train, "DeepPatientLevelPrediction::trainDeepEstimator")
+  expect_equal(fineTunerSettings$settings$saveType, "DeepPatientLevelPrediction::saveLoadDeepEstimator")
+  expect_equal(fineTunerSettings$settings$modelClass, modelClass)
   expect_equal(class(fineTunerSettings), "modelSettings")
-  expect_equal(attr(fineTunerSettings$param, "settings")$modelType, "Finetuner")
+  expect_equal(
+    fineTunerSettings$settings$sourceModelPath,
+    normalizePath(file.path(simFitEstimatorPath, "plpModel"))
+  )
   # estimator settings with several values are tuned, as for the other models
   tunedSettings <- setFinetuner(
     modelPath = file.path(simFitEstimatorPath, "plpModel"),
     estimatorSettings = setEstimator(weightDecay = c(1e-4, 1e-3))
   )
   expect_equal(
-    vapply(tunedSettings$param, function(x) x$estimator.weightDecay, numeric(1)),
+    tunedSettings$param$estimator.weightDecay,
     c(1e-4, 1e-3)
   )
   expect_error(setFinetuner(modelPath = "notAPath", estimatorSettings = setEstimator()), "does not exist", fixed = TRUE)
@@ -43,7 +46,7 @@ test_that("Finetuner settings work", {
   expect_error(setFinetuner(modelPath = fakeDir, estimatorSettings = setEstimator()), "does not contain a model file", fixed = TRUE)
   })
 
-test_that("Finetuner fitEstimator works", {
+test_that("a fine-tuned model is fitted and saved", {
   fineTunerPath <- withr::local_tempdir()
   dir.create(fineTunerPath, showWarnings = FALSE)
   # index should be 70% 1 and 30% 2
@@ -51,10 +54,12 @@ test_that("Finetuner fitEstimator works", {
     rowId = simTrainData$Test$labels$rowId,
     index = withr::with_seed(42, ifelse(runif(nrow(simTrainData$Test$labels)) < 0.7, 1, 2))
   )
-  fineTunerResults <- fitEstimator(simTrainData$Test,
-                                   modelSettings = fineTunerSettings,
-                                   analysisId = 1,
-                                   analysisPath = fineTunerPath)
+  fineTunerResults <- quietly(PatientLevelPrediction::fitPlp(
+    simTrainData$Test,
+    modelSettings = fineTunerSettings,
+    analysisId = 1,
+    analysisPath = fineTunerPath
+  ))
   expect_equal(nrow(fineTunerResults$covariateImportance),
                nrow(simFitEstimatorResults$covariateImportance))
   expect_equal(fineTunerResults$covariateImportance$columnId,
@@ -62,13 +67,15 @@ test_that("Finetuner fitEstimator works", {
   expect_equal(fineTunerResults$covariateImportance$covariateId,
                simFitEstimatorResults$covariateImportance$covariateId)
   
-  fineTunedModel <- torch$load(file.path(fineTunerResults$model,
-                                         "DeepEstimatorModel.pt"),
+  saved <- PatientLevelPrediction::savePlpModel(
+    fineTunerResults, file.path(fineTunerPath, "plpModel")
+  )
+  fineTunedModel <- torch$load(file.path(saved, "model", "DeepEstimatorModel.pt"),
                                weights_only = FALSE)
   expect_equal(fineTunedModel$estimator_settings$finetune_model_path, 
                normalizePath(file.path(simFitEstimatorPath, "plpModel", "model",
                          "DeepEstimatorModel.pt")))
   expect_equal(fineTunedModel$estimator_settings$init_strategy, list(name = "finetune"))
-  expect_equal(fineTunedModel$model_parameters$model_type, 
-               simFitEstimatorResults$modelDesign$modelSettings$modelType)
+  expect_equal(fineTunedModel$model_parameters$model_type,
+               simFitEstimatorResults$modelDesign$modelSettings$settings$modelClass)
 })

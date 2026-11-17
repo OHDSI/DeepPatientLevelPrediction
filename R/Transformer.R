@@ -40,9 +40,7 @@ setDefaultTransformer <- function(estimatorSettings =
     "now defaults to the same model.",
     call. = FALSE
   )
-  transformerSettings <- setTransformer(estimatorSettings = estimatorSettings)
-  attr(transformerSettings, "settings")$name <- "defaultTransformer"
-  return(transformerSettings)
+  setTransformer(estimatorSettings = estimatorSettings)
 }
 
 #' Create Transformer Settings
@@ -71,15 +69,14 @@ setDefaultTransformer <- function(estimatorSettings =
 #'   than its `name`, are passed to the encoding and may be written in camelCase;
 #'   options the encoding does not take give a warning.
 #' @param estimatorSettings Estimator settings created by [setEstimator()].
-#' @param hyperParamSearch Hyperparameter-search strategy, either `"random"`
-#'   or `"grid"`.
-#' @param randomSample Number of combinations sampled when
-#'   `hyperParamSearch = "random"`. If there are fewer combinations, each is
-#'   used once.
-#' @param randomSampleSeed Random seed used when sampling combinations.
+#' @param hyperParamSearch,randomSample,randomSampleSeed Deprecated. Set the
+#'   search with `hyperparameterSettings =
+#'   PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`. A
+#'   random search given with these is still drawn from the combinations when
+#'   the settings are created.
 #'
-#' @return A `modelSettings` object. Temporal settings are stored as attributes
-#'   on its parameter grid.
+#' @return A `modelSettings` object. Temporal settings are stored in its
+#'   `settings`.
 #'
 #' @examples
 #' transformerSettings <- setTransformer(
@@ -130,8 +127,8 @@ setTransformer <- function(numBlocks = 3,
                              seed = NULL,
                              device = "cpu"
                            ),
-                           hyperParamSearch = "random",
-                           randomSample = 1,
+                           hyperParamSearch = NULL,
+                           randomSample = NULL,
                            randomSampleSeed = NULL) {
   # the defaults of the argument, so that a partial list keeps the others
   defaultTemporalSettings <- eval(formals(setTransformer)$temporalSettings)
@@ -188,8 +185,6 @@ setTransformer <- function(numBlocks = 3,
     stop(paste(
       "dimHidden and dimHiddenRatio cannot be both set or both NULL"
     ))
-  } else if (!is.null(dimHiddenRatio)) {
-    dimHidden <- dimHiddenRatio
   }
 
   checkIsClass(
@@ -225,10 +220,15 @@ setTransformer <- function(numBlocks = 3,
     dimToken = dimToken,
     dimOut = dimOut,
     numHeads = numHeads,
-    dimHidden = dimHidden,
     attDropout = attDropout,
     ffnDropout = ffnDropout
   )
+  # a ratio becomes a hidden dimension when the candidate is fitted
+  if (is.null(dimHiddenRatio)) {
+    paramGrid$dimHidden <- dimHidden
+  } else {
+    paramGrid$dimHiddenRatio <- dimHiddenRatio
+  }
   if (temporal) {
     if (!is.null(temporalSettings$positionalEncoding)) {
       # the options become keyword arguments in Python, so kernelSize is kernel_size
@@ -239,26 +239,13 @@ setTransformer <- function(numBlocks = 3,
     }
   }
 
-  if (!is.null(dimHiddenRatio)) {
-    prepareCandidate <- function(x) {
-      x$dimHidden <- round(x$dimToken * x$dimHidden, digits = 0)
-      x
-    }
-  } else {
-    prepareCandidate <- NULL
-  }
-  results <- createDeepModelSettings(
-    modelType = "Transformer",
+  createDeepModelSettings(
+    modelClass = "Transformer",
     paramGrid = paramGrid,
     estimatorSettings = estimatorSettings,
     hyperParamSearch = hyperParamSearch,
     randomSample = randomSample,
     randomSampleSeed = randomSampleSeed,
-    prepareCandidate = prepareCandidate
+    settings = if (temporal) list(temporalSettings = temporalSettings)
   )
-  if (temporal) {
-    attr(results$param, "temporalModel") <- TRUE
-    attr(results$param, "temporalSettings") <- temporalSettings
-  }
-  results
 }

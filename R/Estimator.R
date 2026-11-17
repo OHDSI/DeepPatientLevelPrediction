@@ -46,8 +46,10 @@
 #'   gradients, or a function evaluated when training begins.
 #' @param seed Random seed used to initialize the model. A seed is generated
 #'   when this is `NULL`.
-#' @param trainValidationSplit Whether to use a train-validation split for
-#'   model selection instead of cross-validation.
+#' @param trainValidationSplit Deprecated. To score each hyperparameter
+#'   candidate on one validation fold instead of cross-validating it, use
+#'   `PatientLevelPrediction::createHyperparameterSettings(validation =
+#'   "trainValidation")` in `runPlp()`.
 #' @param initOutputBias Whether to start the bias of the output layer at the
 #'   log-odds of the outcome rate in the training data, so that the first
 #'   predictions match the outcome rate instead of 50%. Without it, models for
@@ -65,6 +67,10 @@
 #'   so that training with the same seed and data gives the same model each
 #'   time. This matters mostly on a GPU, and makes training slower. Operations
 #'   that have no deterministic version give a warning.
+#' @param holdoutFraction The fraction of the training data held out, stratified
+#'   by outcome, to choose the best epoch and to stop early. Each fit, in the
+#'   hyperparameter search and of the final model, holds out its own rows and
+#'   is trained on the rest.
 #'
 #' @return A list of estimator settings used by the model-setting functions.
 #'
@@ -97,10 +103,11 @@ setEstimator <- function(
     metric = "auc",
     accumulationSteps = NULL,
     seed = NULL,
-    trainValidationSplit = FALSE,
+    trainValidationSplit = NULL,
     initOutputBias = TRUE,
     gradClipNorm = NULL,
-    deterministic = FALSE) {
+    deterministic = FALSE,
+    holdoutFraction = 0.1) {
   checkIsClass(learningRate, c("numeric", "character"))
   if (inherits(learningRate, "character") && learningRate != "auto") {
     stop(paste0(
@@ -118,7 +125,21 @@ setEstimator <- function(
   checkIsClass(compile, "logical")
   checkIsClass(metric, c("character", "list"))
   checkIsClass(seed, c("numeric", "integer", "NULL"))
-  checkIsClass(trainValidationSplit, "logical")
+  if (!is.null(trainValidationSplit)) {
+    warning(
+      "`trainValidationSplit` is deprecated and ignored. To score each ",
+      "hyperparameter candidate on one validation fold, use ",
+      "`hyperparameterSettings = PatientLevelPrediction::",
+      "createHyperparameterSettings(validation = \"trainValidation\")` in ",
+      "`runPlp()`.",
+      call. = FALSE
+    )
+  }
+  checkIsClass(holdoutFraction, "numeric")
+  if (length(holdoutFraction) != 1 || !is.finite(holdoutFraction) ||
+    holdoutFraction <= 0 || holdoutFraction >= 1) {
+    stop("holdoutFraction must be a number between 0 and 1")
+  }
   checkIsClass(initOutputBias, "logical")
   checkIsClass(gradClipNorm, c("numeric", "integer", "NULL"))
   if (!is.null(gradClipNorm) && !all(is.finite(gradClipNorm) & gradClipNorm > 0)) {
@@ -160,11 +181,9 @@ setEstimator <- function(
     seed = seed[1],
     initOutputBias = initOutputBias,
     gradClipNorm = gradClipNorm,
-    deterministic = deterministic
+    deterministic = deterministic,
+    holdoutFraction = holdoutFraction
   )
-  if (!is.null(trainValidationSplit)) {
-    estimatorSettings$trainValidationSplit <- trainValidationSplit
-  }
   estimatorSettings$optimizer <- delaySetting(rlang::enquo(optimizer))
   estimatorSettings$criterion <- delaySetting(rlang::enquo(criterion))
   estimatorSettings$scheduler <- delaySetting(rlang::enquo(scheduler))
@@ -206,89 +225,21 @@ isDelayedNull <- function(setting) {
 
 #' Fit a Deep Learning Estimator
 #'
-#' Fits a configured deep learning model to a prepared
-#' `PatientLevelPrediction` training-data object.
+#' Deprecated: `PatientLevelPrediction` fits the package's models through its
+#' model interface. Use `PatientLevelPrediction::fitPlp()`, or `runPlp()`.
 #'
 #' @param trainData A prepared training-data object produced by
 #'   `PatientLevelPrediction`.
 #' @param modelSettings A `modelSettings` object created by one of this
 #'   package's model-setting functions.
 #' @param analysisId Identifier for the analysis.
-#' @param analysisPath Directory used for training artifacts and the resumable
-#'   training cache.
+#' @param analysisPath Directory for the analysis.
 #' @param hyperparameterSettings Hyperparameter settings from
-#'   `PatientLevelPrediction::createHyperparameterSettings()`. Its tuning metric
-#'   selects the best hyperparameter combination. Its search settings are
-#'   ignored with a warning, because the search is defined in the model
-#'   settings.
-#' @param ... Additional arguments reserved for the
-#'   `PatientLevelPrediction` model interface.
+#'   `PatientLevelPrediction::createHyperparameterSettings()`.
+#' @param ... Unused.
 #'
-#' @return A `plpModel` object containing the fitted model, predictions,
-#'   training details, and covariate information.
-#'
-#' @examplesIf rlang::is_installed("FeatureExtraction")
-#' \dontrun{
-#' # Requires FeatureExtraction and the package's Python dependencies,
-#' # including PyTorch.
-#' # See vignette("Installing") for setup instructions.
-#' data("simulationProfile", package = "PatientLevelPrediction")
-#' plpData <- PatientLevelPrediction::simulatePlpData(
-#'   simulationProfile, n = 200, seed = 42
-#' )
-#' # Supply metadata omitted by simulatePlpData() for this bundled profile:
-#' # gender, age, conditions, and drugs. Only age is continuous.
-#' plpData$covariateData$analysisRef <- data.frame(
-#'   analysisId = c(1, 2, 102, 402),
-#'   isBinary = c("Y", "N", "Y", "Y"),
-#'   missingMeansZero = c(NA, "Y", NA, NA)
-#' )
-#' population <- PatientLevelPrediction::createStudyPopulation(
-#'   plpData,
-#'   populationSettings = PatientLevelPrediction::createStudyPopulationSettings(
-#'     riskWindowEnd = 90, minTimeAtRisk = 89
-#'   )
-#' )
-#' splitData <- PatientLevelPrediction::splitData(
-#'   plpData,
-#'   population,
-#'   splitSettings = PatientLevelPrediction::createDefaultSplitSetting(
-#'     testFraction = 0, trainFraction = 1, nfold = 2, splitSeed = 42
-#'   )
-#' )
-#'
-#' # Keep this toy example small: one configuration, two folds, and one epoch.
-#' # These settings demonstrate fitting, not meaningful predictive performance.
-#' modelSettings <- setResNet(
-#'   numLayers = 1,
-#'   sizeHidden = 8,
-#'   hiddenFactor = 1,
-#'   residualDropout = 0,
-#'   hiddenDropout = 0,
-#'   sizeEmbedding = 8,
-#'   hyperParamSearch = "grid",
-#'   estimatorSettings = setEstimator(
-#'     learningRate = 0.001, batchSize = 64, epochs = 1, seed = 42
-#'   )
-#' )
-#' analysisPath <- tempfile("deep-plp-example-")
-#' dir.create(analysisPath)
-#' model <- fitEstimator(
-#'   trainData = splitData$Train,
-#'   modelSettings = modelSettings,
-#'   analysisId = 1,
-#'   analysisPath = analysisPath
-#' )
-#' head(model$prediction)
-#'
-#' # Clean up this example's data, cache, and fitted-model files.
-#' # In real use, retain model$model until you have saved or finished using it.
-#' Andromeda::close(splitData$Train$covariateData)
-#' Andromeda::close(plpData$covariateData)
-#' unlink(analysisPath, recursive = TRUE)
-#' unlink(model$model, recursive = TRUE)
-#' }
-#'
+#' @return A `plpModel` object.
+#' @keywords internal
 #' @export
 fitEstimator <- function(
     trainData,
@@ -297,143 +248,30 @@ fitEstimator <- function(
     analysisPath,
     hyperparameterSettings = NULL,
     ...) {
-  start <- Sys.time()
-  if (!inherits(trainData$covariateData, "CovariateData")) {
-    stop("trainData$covariateData must be a CovariateData object")
-  }
-  warnIgnoredSearchSettings(hyperparameterSettings)
-  if (!is.null(trainData$folds)) {
-    trainData$labels <- merge(trainData$labels, trainData$fold, by = "rowId")
-  }
-
-  if (attr(modelSettings$param, "settings")$modelType == "Finetuner") {
-    # make sure to use same mapping from covariateIds to columns if finetuning
-    path <- modelSettings$param[[1]]$modelPath
-    oldCovImportance <- utils::read.csv(
-      file.path(
-        path,
-        "covariateImportance.csv"
-      )
-    )
-    mapping <- oldCovImportance %>% dplyr::select("columnId", "covariateId")
-    mappedCovariateData <- PatientLevelPrediction::MapIds(
-      covariateData = trainData$covariateData,
-      cohort = trainData$labels,
-      mapping = mapping
-    )
-  } else {
-    mappedCovariateData <- PatientLevelPrediction::MapIds(
-      covariateData = trainData$covariateData,
-      cohort = trainData$labels
-    )
-  }
-
-  outLoc <- PatientLevelPrediction::createTempModelLoc()
-  cvResult <- do.call(
-    what = gridCvDeep,
-    args = list(
-      mappedData = mappedCovariateData,
-      labels = trainData$labels,
-      modelSettings = modelSettings,
-      modelLocation = outLoc,
-      analysisPath = analysisPath,
-      tuningMetric = hyperparameterSettings$tuningMetric
-    )
+  warning(
+    "`fitEstimator()` is deprecated. Use `PatientLevelPrediction::fitPlp()`.",
+    call. = FALSE
   )
-
-  hyperSummary <- do.call(
-    rbind,
-    lapply(
-      cvResult$paramGridSearch,
-      function(x) x$hyperSummary
-    )
+  PatientLevelPrediction::fitPlp(
+    trainData = trainData,
+    modelSettings = modelSettings,
+    hyperparameterSettings = hyperparameterSettings %||%
+      PatientLevelPrediction::createHyperparameterSettings(),
+    analysisId = analysisId,
+    analysisPath = analysisPath
   )
-  prediction <- cvResult$prediction
-  covariateRef <- polarsToR(cvResult[["featureInfo"]]$data_reference)
-  incs <- rep(
-    1,
-    covariateRef %>%
-      dplyr::tally() %>%
-      dplyr::collect() %>%
-      as.integer()
-  )
-  covariateRef <- covariateRef %>%
-    dplyr::arrange(.data$columnId) %>%
-    dplyr::collect() %>%
-    dplyr::mutate(
-      included = incs,
-      covariateValue = 0
-    )
-
-  comp <- start - Sys.time()
-  result <- list(
-    model = cvResult$estimator,
-    preprocessing = list(
-      featureEngineering = attr(
-        trainData$covariateData,
-        "metaData"
-      )$featureEngineering,
-      tidyCovariates = attr(
-        trainData$covariateData,
-        "metaData"
-      )$tidyCovariateDataSettings,
-      requiresDenseMatrix = FALSE
-    ),
-    prediction = prediction,
-    modelDesign = PatientLevelPrediction::createModelDesign(
-      targetId = attr(trainData, "metaData")$targetId,
-      outcomeId = attr(trainData, "metaData")$outcomeId,
-      restrictPlpDataSettings = attr(
-        trainData,
-        "metaData"
-      )$restrictPlpDataSettings,
-      covariateSettings = attr(trainData, "metaData")$covariateSettings,
-      populationSettings = attr(trainData, "metaData")$populationSettings,
-      featureEngineeringSettings = attr(
-        trainData$covariateData,
-        "metaData"
-      )$featureEngineeringSettings,
-      preprocessSettings = attr(
-        trainData$covariateData,
-        "metaData"
-      )$preprocessSettings,
-      modelSettings = modelSettings,
-      splitSettings = attr(trainData, "metaData")$splitSettings,
-      sampleSettings = attr(trainData, "metaData")$sampleSettings,
-      hyperparameterSettings = hyperparameterSettings %||%
-        PatientLevelPrediction::createHyperparameterSettings()
-    ),
-    trainDetails = list(
-      analysisId = analysisId,
-      analysisSource = "",
-      developmentDatabase = attr(trainData, "metaData")$cdmDatabaseName,
-      developmentDatabaseSchema = attr(trainData, "metaData")$cdmDatabaseSchema,
-      attrition = attr(trainData, "metaData")$attrition,
-      trainingTime = paste(as.character(abs(comp)), attr(comp, "units")),
-      trainingDate = Sys.Date(),
-      modelName = modelSettings$modelType,
-      finalModelParameters = cvResult$finalParam,
-      hyperParamSearch = hyperSummary
-    ),
-    covariateImportance = covariateRef
-  )
-
-  class(result) <- "plpModel"
-  attr(result, "predictionFunction") <-
-    "DeepPatientLevelPrediction::predictDeepEstimator"
-  attr(result, "modelType") <- "binary"
-  attr(result, "saveType") <- modelSettings$saveType
-
-  return(result)
 }
 
 #' Predict with a Deep Learning Estimator
 #'
-#' Applies a fitted deep learning model to prepared patient-level prediction
-#' data.
+#' Applies a fitted deep learning model to patient-level prediction data. This
+#' is the `predict` hook of the package's models for `PatientLevelPrediction`,
+#' which also predicts with saved models.
 #'
-#' @param plpModel A fitted `plpModel` or an in-memory Python estimator.
-#' @param data A `plpData` object or a compatible PyTorch dataset.
+#' @param plpModel A fitted `plpModel`, or during the hyperparameter search the
+#'   Python estimator that [trainDeepEstimator()] returned.
+#' @param data A `plpData` object, or during the hyperparameter search some
+#'   rows of the data that [prepareDeepData()] prepared.
 #' @param cohort A data frame containing the row identifiers to score.
 #'
 #' @return A data frame containing the input cohort columns and predicted
@@ -478,14 +316,13 @@ fitEstimator <- function(
 #'   residualDropout = 0,
 #'   hiddenDropout = 0,
 #'   sizeEmbedding = 8,
-#'   hyperParamSearch = "grid",
 #'   estimatorSettings = setEstimator(
 #'     learningRate = 0.001, batchSize = 64, epochs = 1, seed = 42
 #'   )
 #' )
 #' analysisPath <- tempfile("deep-plp-example-")
 #' dir.create(analysisPath)
-#' model <- fitEstimator(
+#' model <- PatientLevelPrediction::fitPlp(
 #'   trainData = splitData$Train,
 #'   modelSettings = modelSettings,
 #'   analysisId = 1,
@@ -505,7 +342,6 @@ fitEstimator <- function(
 #' Andromeda::close(splitData$Train$covariateData)
 #' Andromeda::close(plpData$covariateData)
 #' unlink(analysisPath, recursive = TRUE)
-#' unlink(model$model, recursive = TRUE)
 #' }
 #'
 #' @export
@@ -514,6 +350,19 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
     plpModel <- list(model = plpModel)
     attr(plpModel, "modelType") <- "binary"
   }
+  if (inherits(data, "deepData")) {
+    data <- torchDataset(data)
+  }
+  # models saved before the settings were in PatientLevelPrediction's layout
+  # keep them in the model settings and in attributes of the parameter grid;
+  # loadPlpModel() gives those models a `settings` list without them
+  modelSettings <- plpModel$modelDesign$modelSettings
+  settings <- list(
+    estimatorSettings = modelSettings$settings$estimatorSettings %||%
+      modelSettings$estimatorSettings,
+    temporalSettings = modelSettings$settings$temporalSettings %||%
+      attr(modelSettings$param, "temporalSettings")
+  )
 
   if (!is.null(plpModel$covariateImportance)) {
     # this means that the model finished training since only in the end
@@ -526,7 +375,7 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
     )
     data <- createDataset(mappedData,
       plpModel = plpModel,
-      temporalSettings = attr(plpModel$modelDesign$modelSettings$param, "temporalSettings"),
+      temporalSettings = settings$temporalSettings,
       numRows = nrow(cohort)
     )
   }
@@ -541,10 +390,9 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
     )
     if (is.null(model$model_parameters$model_type)) {
       # for backwards compatibility
-      model$model_parameters$model_type <- plpModel$modelDesign$modelSettings$modelType
+      model$model_parameters$model_type <- modelSettings$modelType
     }
-    model$estimator_settings$device <-
-      plpModel$modelDesign$modelSettings$estimatorSettings$device
+    model$estimator_settings$device <- settings$estimatorSettings$device
     modelParameters <- snakeCaseToCamelCaseNames(model$model_parameters)
     estimatorSettings <- snakeCaseToCamelCaseNames(model$estimator_settings)
     parameters <- list(
@@ -569,207 +417,6 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
   attr(prediction, "metaData")$modelType <- attr(plpModel, "modelType")
 
   return(prediction)
-}
-
-#' Tune a Deep Learning Estimator
-#'
-#' Performs hyperparameter search and cross-validation, then fits a final model
-#' using the best-performing settings.
-#'
-#' @param mappedData Covariate data mapped with
-#'   `PatientLevelPrediction::MapIds()`.
-#' @param labels Data frame containing outcomes and fold assignments.
-#' @param modelSettings A `modelSettings` object.
-#' @param modelLocation Directory in which to save the fitted model.
-#' @param analysisPath Directory used for the resumable training cache.
-#' @param tuningMetric A tuning metric from
-#'   `PatientLevelPrediction::createTuningMetric()` used to select the best
-#'   hyperparameter combination. The default `NULL` uses the AUC.
-#'
-#' @return A list containing the saved estimator location, predictions, final
-#'   parameters, hyperparameter-search summaries, and feature information.
-#'
-#' @examplesIf rlang::is_installed("FeatureExtraction")
-#' \dontrun{
-#' # Requires FeatureExtraction and the package's Python dependencies,
-#' # including PyTorch.
-#' # See vignette("Installing") for setup instructions.
-#' data("simulationProfile", package = "PatientLevelPrediction")
-#' plpData <- PatientLevelPrediction::simulatePlpData(
-#'   simulationProfile, n = 200, seed = 42
-#' )
-#' # Supply metadata omitted by simulatePlpData() for this bundled profile:
-#' # gender, age, conditions, and drugs. Only age is continuous.
-#' plpData$covariateData$analysisRef <- data.frame(
-#'   analysisId = c(1, 2, 102, 402),
-#'   isBinary = c("Y", "N", "Y", "Y"),
-#'   missingMeansZero = c(NA, "Y", NA, NA)
-#' )
-#' population <- PatientLevelPrediction::createStudyPopulation(
-#'   plpData,
-#'   populationSettings = PatientLevelPrediction::createStudyPopulationSettings(
-#'     riskWindowEnd = 90, minTimeAtRisk = 89
-#'   )
-#' )
-#' splitData <- PatientLevelPrediction::splitData(
-#'   plpData,
-#'   population,
-#'   splitSettings = PatientLevelPrediction::createDefaultSplitSetting(
-#'     testFraction = 0, trainFraction = 1, nfold = 2, splitSeed = 42
-#'   )
-#' )
-#'
-#' # Keep this toy example small: two configurations, two folds, and one epoch.
-#' # These settings demonstrate fitting, not meaningful predictive performance.
-#' modelSettings <- setResNet(
-#'   numLayers = 1,
-#'   sizeHidden = c(8, 16),
-#'   hiddenFactor = 1,
-#'   residualDropout = 0,
-#'   hiddenDropout = 0,
-#'   sizeEmbedding = 8,
-#'   hyperParamSearch = "grid",
-#'   estimatorSettings = setEstimator(
-#'     learningRate = 0.001, batchSize = 64, epochs = 1, seed = 42
-#'   )
-#' )
-#' analysisPath <- tempfile("deep-plp-example-")
-#' dir.create(analysisPath)
-#'
-#' # The lower-level interface needs mapped IDs and fold assignments in labels.
-#' labels <- merge(splitData$Train$labels, splitData$Train$folds, by = "rowId")
-#' mappedData <- PatientLevelPrediction::MapIds(
-#'   covariateData = splitData$Train$covariateData,
-#'   cohort = labels
-#' )
-#' result <- gridCvDeep(
-#'   mappedData = mappedData,
-#'   labels = labels,
-#'   modelSettings = modelSettings,
-#'   modelLocation = file.path(analysisPath, "model"),
-#'   analysisPath = analysisPath
-#' )
-#' result$finalParam
-#'
-#' # Clean up this example's data, cache, and final model.
-#' Andromeda::close(mappedData)
-#' Andromeda::close(splitData$Train$covariateData)
-#' Andromeda::close(plpData$covariateData)
-#' unlink(analysisPath, recursive = TRUE)
-#' }
-#'
-#' @export
-gridCvDeep <- function(
-    mappedData,
-    labels,
-    modelSettings,
-    modelLocation,
-    analysisPath,
-    tuningMetric = NULL) {
-  ParallelLogger::logInfo(paste0(
-    "Running hyperparameter search for ",
-    modelSettings$modelType,
-    " model"
-  ))
-  ###########################################################################
-
-  paramSearch <- modelSettings$param
-
-  dataset <- createDataset(
-    data = mappedData,
-    labels = labels,
-    temporalSettings = attr(paramSearch, "temporalSettings")
-  )
-  maximize <- tuningMetric$maximize %||% TRUE
-
-  # setup cache for hyperparameterResults
-  trainCache <- setupCache(
-    analysisPath,
-    paramSearch,
-    createCacheFingerprint(dataset, labels, modelSettings, tuningMetric)
-  )
-  hyperparameterResults <- trainCache$getGridSearchPredictions()
-
-  if (!trainCache$isFull()) {
-    for (gridId in trainCache$getLastGridSearchIndex():length(paramSearch)) {
-      ParallelLogger::logInfo(paste0(
-        "Running hyperparameter combination no ",
-        gridId
-      ))
-      ParallelLogger::logInfo(paste0("HyperParameters: "))
-      ParallelLogger::logInfo(paste(
-        names(paramSearch[[gridId]]),
-        paramSearch[[gridId]],
-        collapse = " | "
-      ))
-      hyperparameterResults[[gridId]] <-
-        doCrossValidation(
-          dataset,
-          labels = labels,
-          parameters = paramSearch[[gridId]],
-          modelSettings = modelSettings,
-          tuningMetric = tuningMetric
-        )
-      # remove all predictions that are not the best performance
-      hyperparameterResults <- trainCache$trimPerformance(
-        hyperparameterResults,
-        maximize = maximize
-      )
-      trainCache$saveGridSearchPredictions(hyperparameterResults)
-    }
-  }
-  paramGridSearch <- lapply(
-    hyperparameterResults,
-    function(x) x$gridPerformance
-  )
-  # get best params
-  indexOfBest <- getBestGridIndex(hyperparameterResults, maximize)
-  if (length(indexOfBest) == 0) {
-    stop("No hyperparameter combination has valid results")
-  }
-  finalParam <- hyperparameterResults[[indexOfBest]]$param
-
-  paramGridSearch <- lapply(
-    hyperparameterResults,
-    function(x) x$gridPerformance
-  )
-  # get best CV prediction
-  cvPrediction <- hyperparameterResults[[indexOfBest]]$prediction
-  if (modelSettings$estimatorSettings$trainValidationSplit) {
-    cvPrediction$evaluationType <- "Validation"
-  } else {
-    cvPrediction$evaluationType <- "CV"
-  }
-
-  ParallelLogger::logInfo("Training final model using optimal parameters")
-  trainPrediction <- trainFinalModel(dataset, finalParam, modelSettings, labels)
-  prediction <- rbind(
-    trainPrediction$prediction,
-    cvPrediction
-  )
-  # remove fold index from predictions and remove cohortStartDate
-  prediction <- prediction %>%
-    dplyr::select(-"index")
-  prediction$cohortStartDate <- as.Date(
-    prediction$cohortStartDate,
-    origin = "1970-01-01"
-  )
-  featureInfo <- dataset$get_feature_info()
-
-  # save torch code here
-  if (!dir.exists(file.path(modelLocation))) {
-    dir.create(file.path(modelLocation), recursive = TRUE)
-  }
-  trainPrediction$estimator$save(modelLocation, "DeepEstimatorModel.pt")
-  return(
-    list(
-      estimator = modelLocation,
-      prediction = prediction,
-      finalParam = finalParam,
-      paramGridSearch = paramGridSearch,
-      featureInfo = featureInfo
-    )
-  )
 }
 
 # utility function to add instances of parameters to estimatorSettings
@@ -829,61 +476,6 @@ createEstimator <- function(parameters) {
   return(estimator)
 }
 
-doCrossValidation <- function(
-    dataset,
-    labels,
-    parameters,
-    modelSettings,
-    tuningMetric = NULL) {
-  metricName <- tuningMetric$name %||% "computeAuc"
-  crossValidationResults <-
-    tryCatch(
-      doCrossValidationImpl(
-        dataset,
-        labels,
-        parameters,
-        modelSettings,
-        tuningMetric
-      ),
-      error = function(e) {
-        if (!isOutOfMemoryError(e)) {
-          stop(e)
-        }
-        ParallelLogger::logError(
-          "Out of memory error during cross validation, trying to continue
-          with next hyperparameter combination"
-        )
-        return(NULL)
-      }
-    )
-  if (is.null(crossValidationResults)) {
-    # outside the handler nothing refers to the error any more, so the
-    # failed combination's model, optimizer and batch can be freed
-    releaseFailedTrial()
-    crossValidationResults <- outOfMemoryResults(labels, parameters, metricName)
-  }
-  gridSearchPredictions <- list(
-    prediction = crossValidationResults$prediction,
-    param = parameters,
-    gridPerformance = crossValidationResults$gridPerformance
-  )
-  maxIndex <- which.max(unlist(sapply(
-    crossValidationResults$learnRates,
-    `[`,
-    2
-  )))
-  if (length(maxIndex) != 0) {
-    gridSearchPredictions$gridPerformance$hyperSummary$learnRates <-
-      rep(
-        list(unlist(crossValidationResults$learnRates[[maxIndex]]$LRs)),
-        nrow(gridSearchPredictions$gridPerformance$hyperSummary)
-      )
-    gridSearchPredictions$param$learnSchedule <-
-      crossValidationResults$learnRates[[maxIndex]]
-  }
-  return(gridSearchPredictions)
-}
-
 # torch 2.5 made torch.cuda.OutOfMemoryError an alias of torch.OutOfMemoryError,
 # which is the class name that reticulate gives the R condition.
 isOutOfMemoryError <- function(e) {
@@ -899,200 +491,6 @@ releaseFailedTrial <- function() {
   path <- system.file("python", package = "DeepPatientLevelPrediction")
   reticulate::import_from_path("gpu_memory_cleanup", path = path)$memory_cleanup()
   invisible(NULL)
-}
-
-outOfMemoryResults <- function(labels, parameters, metricName) {
-  crossValidationResults <- list()
-  crossValidationResults$prediction <- labels
-  crossValidationResults$prediction <-
-    cbind(crossValidationResults$prediction, value = NA)
-  attr(
-    crossValidationResults$prediction,
-    "metaData"
-  )$modelType <- "binary"
-  crossValidationResults$param <- parameters
-  crossValidationResults$param$learnSchedule <- list(
-    LRs = NA,
-    bestEpoch = NA
-  )
-  nFolds <- max(labels$index)
-  hyperSummary <- data.frame(
-    metric = rep(metricName, nFolds + 1),
-    fold = c("CV", as.character(1:nFolds)),
-    value = NA
-  )
-  hyperSummary <- cbind(hyperSummary, parameters)
-  hyperSummary$learnRates <- NA
-
-  gridPerformance <- list(
-    metric = metricName,
-    cvPerformance = NA,
-    cvPerformancePerFold = rep(NA, nFolds),
-    param = parameters,
-    hyperSummary = hyperSummary
-  )
-  crossValidationResults$gridPerformance <- gridPerformance
-  learnRates <- list()
-  for (i in 1:nFolds) {
-    learnRates[[i]] <- list(
-      LRs = NA,
-      bestEpoch = NA
-    )
-  }
-  crossValidationResults$learnRates <- learnRates
-  return(crossValidationResults)
-}
-
-doCrossValidationImpl <- function(
-    dataset,
-    labels,
-    parameters,
-    modelSettings,
-    tuningMetric = NULL) {
-  fitParams <- names(parameters)[grepl(
-    "^estimator",
-    names(parameters)
-  )]
-  modelParamNames <- setdiff(
-    names(parameters)[!grepl("^estimator", names(parameters))],
-    "learnSchedule"
-  )
-  currentModelParams <- parameters[modelParamNames]
-  attr(currentModelParams, "metaData")$names <- modelParamNames
-  currentModelParams$modelType <- modelSettings$modelType
-  currentEstimatorSettings <- fillEstimatorSettings(
-    modelSettings$estimatorSettings,
-    fitParams,
-    parameters
-  )
-  currentModelParams$feature_info <- dataset$get_feature_info()
-  currentParameters <- list(
-    modelParameters = currentModelParams,
-    estimatorSettings = currentEstimatorSettings
-  )
-
-  fold <- labels$index
-  ParallelLogger::logInfo(paste0("Max fold: ", max(fold)))
-  if (isTRUE(modelSettings$estimatorSettings$trainValidationSplit)) {
-    ParallelLogger::logInfo("Using train-validation split instead of cross validation:
-      training on folds != max(folds), and validating on fold == max(folds)")
-    fold <- ifelse(fold == max(fold), 1, 0)
-    labels$index <- fold
-  }
-  learnRates <- list()
-  prediction <- NULL
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
-  fit_estimator <- reticulate::import_from_path(
-    "Estimator",
-    path = path
-  )$fit_estimator
-  for (i in 1:max(fold)) {
-    ParallelLogger::logInfo(paste0("Fold ", i))
-
-    # -1 for python 0-based indexing
-    trainDataset <- torch$utils$data$Subset(
-      dataset,
-      indices = as.integer(which(fold != i) - 1)
-    )
-
-    # -1 for python 0-based indexing
-    testDataset <- torch$utils$data$Subset(
-      dataset,
-      indices = as.integer(which(fold == i) - 1)
-    )
-    foldParameters <- currentParameters
-    if (currentEstimatorSettings$findLR) {
-      # search on the training part only so the held-out outcomes stay unused
-      lr <- getLR(foldParameters, trainDataset)
-      ParallelLogger::logInfo(paste0("Auto learning rate selected as: ", lr))
-      foldParameters$estimatorSettings$learningRate <- lr
-      foldParameters$estimatorSettings$findLR <- FALSE
-    }
-    estimator <- createEstimator(foldParameters)
-    fit_estimator(estimator, trainDataset, testDataset)
-
-    ParallelLogger::logInfo("Calculating predictions on left out fold set...")
-
-    prediction <- rbind(
-      prediction,
-      predictDeepEstimator(
-        plpModel = estimator,
-        data = testDataset,
-        cohort = labels[fold == i, ]
-      )
-    )
-    learnRates[[i]] <- list(
-      LRs = estimator$learn_rate_schedule,
-      bestEpoch = estimator$best_epoch,
-      # the rate before any schedule, which the learning-rate finder may have chosen
-      baseLR = estimator$base_learning_rate
-    )
-  }
-  gridPerformance <- computeTuningPerformance(
-    prediction,
-    parameters,
-    tuningMetric
-  )
-  return(
-    results = list(
-      prediction = prediction,
-      learnRates = learnRates,
-      gridPerformance = gridPerformance
-    )
-  )
-}
-
-
-computeTuningPerformance <- function(prediction, parameters, tuningMetric = NULL) {
-  if (is.null(tuningMetric)) {
-    return(PatientLevelPrediction::computeGridPerformance(prediction, parameters))
-  }
-  gridPerformance <- PatientLevelPrediction::computeGridPerformance(
-    prediction,
-    parameters,
-    performanceFunct = tuningMetric$fun
-  )
-  gridPerformance$metric <- tuningMetric$name
-  gridPerformance$hyperSummary$metric <- tuningMetric$name
-  return(gridPerformance)
-}
-
-# position of the best combination, ignoring combinations without results
-getBestGridIndex <- function(hyperparameterResults, maximize = TRUE) {
-  performance <- vapply(
-    hyperparameterResults,
-    function(x) as.numeric(x$gridPerformance$cvPerformance %||% NA_real_),
-    numeric(1)
-  )
-  if (maximize) {
-    return(which.max(performance))
-  }
-  return(which.min(performance))
-}
-
-# Only the tuning metric of PatientLevelPrediction's hyperparameter settings is used.
-warnIgnoredSearchSettings <- function(hyperparameterSettings) {
-  if (is.null(hyperparameterSettings)) {
-    return(invisible(NULL))
-  }
-  defaults <- PatientLevelPrediction::createHyperparameterSettings()
-  searchSettings <- c("search", "sampleSize", "randomSeed", "generator")
-  ignored <- searchSettings[!vapply(
-    searchSettings,
-    function(name) identical(hyperparameterSettings[[name]], defaults[[name]]),
-    logical(1)
-  )]
-  if (length(ignored) > 0) {
-    warning(
-      "DeepPatientLevelPrediction ignores ",
-      paste0("`", ignored, "`", collapse = ", "),
-      " in hyperparameterSettings and uses only its tuning metric. Set the ",
-      "search with `hyperParamSearch` and `randomSample` in the model settings, ",
-      "for example in setResNet().",
-      call. = FALSE
-    )
-  }
-  return(invisible(ignored))
 }
 
 extractParamsToTune <- function(estimatorSettings) {
@@ -1112,42 +510,4 @@ extractParamsToTune <- function(estimatorSettings) {
     }
   }
   return(paramsToTune)
-}
-
-trainFinalModel <- function(dataset, finalParam, modelSettings, labels) {
-  # get the params
-  modelParamNames <- setdiff(
-    names(finalParam)[!grepl("^estimator", names(finalParam))],
-    "learnSchedule"
-  )
-  modelParams <- finalParam[modelParamNames]
-
-  fitParams <- names(finalParam)[grepl("^estimator", names(finalParam))]
-
-  modelParams$featureInfo <- dataset$get_feature_info()
-  modelParams$modelType <- modelSettings$modelType
-
-  estimatorSettings <- fillEstimatorSettings(
-    modelSettings$estimatorSettings,
-    fitParams,
-    finalParam
-  )
-  # results cached before baseLR was recorded start from the first epoch's rate
-  estimatorSettings$learningRate <- finalParam$learnSchedule$baseLR %||%
-    finalParam$learnSchedule$LRs[[1]]
-  parameters <- list(
-    modelParameters = modelParams,
-    estimatorSettings = estimatorSettings
-  )
-  estimator <- createEstimator(parameters = parameters)
-  estimator$fit_whole_training_set(dataset, finalParam$learnSchedule$LRs)
-
-  ParallelLogger::logInfo("Calculating predictions on all train data...")
-  prediction <- predictDeepEstimator(
-    plpModel = estimator,
-    data = dataset,
-    cohort = labels
-  )
-  prediction$evaluationType <- "Train"
-  return(list(prediction = prediction, estimator = estimator))
 }

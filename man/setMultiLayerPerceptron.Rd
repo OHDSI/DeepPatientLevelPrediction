@@ -11,8 +11,8 @@ setMultiLayerPerceptron(
   sizeEmbedding = 256,
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-06, batchSize
     = 1024, epochs = 50, device = "cpu"),
-  hyperParamSearch = "random",
-  randomSample = 100,
+  hyperParamSearch = NULL,
+  randomSample = NULL,
   randomSampleSeed = NULL
 )
 }
@@ -27,14 +27,10 @@ setMultiLayerPerceptron(
 
 \item{estimatorSettings}{Estimator settings created by \code{\link[=setEstimator]{setEstimator()}}.}
 
-\item{hyperParamSearch}{Hyperparameter-search strategy, either \code{"random"}
-or \code{"grid"}.}
-
-\item{randomSample}{Number of combinations sampled when
-\code{hyperParamSearch = "random"}. If there are fewer combinations, each is
-used once.}
-
-\item{randomSampleSeed}{Random seed used when sampling combinations.}
+\item{hyperParamSearch, randomSample, randomSampleSeed}{Deprecated. Set the
+search with \code{hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()} in \code{runPlp()}. A
+random search given with these is still drawn from the combinations when
+the settings are created.}
 }
 \value{
 A \code{modelSettings} object for use with \code{PatientLevelPrediction}.
@@ -45,14 +41,15 @@ perceptron.
 }
 \details{
 The defaults define one model. To search hyperparameters, give several
-values; the example shows the search space that the package used to search
-by default.
+values; \code{PatientLevelPrediction} searches them as its hyperparameter
+settings say. The example shows the search space that the package used to
+search by default.
 }
 \examples{
 # one model, with the default hyperparameters
 mlpSettings <- setMultiLayerPerceptron()
 
-# a random search over 100 of the 1,792 combinations of this space
+# a search space of 1,792 combinations
 mlpSearch <- setMultiLayerPerceptron(
   numLayers = 1:8,
   sizeHidden = 2^(6:9),
@@ -63,10 +60,12 @@ mlpSearch <- setMultiLayerPerceptron(
     weightDecay = c(1e-6, 1e-3),
     batchSize = 1024,
     epochs = 30
-  ),
-  hyperParamSearch = "random",
-  randomSample = 100,
-  randomSampleSeed = 42
+  )
 )
+# fit a random search of 100 of its combinations with
+# PatientLevelPrediction::runPlp(..., hyperparameterSettings =
+#   PatientLevelPrediction::createHyperparameterSettings(
+#     search = "random", sampleSize = 100, randomSeed = 42
+#   ))
 
 }

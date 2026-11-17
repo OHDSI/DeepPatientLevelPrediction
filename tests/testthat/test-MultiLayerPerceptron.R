@@ -9,23 +9,21 @@ modelSettings <- setMultiLayerPerceptron(
     seed = 42,
     batchSize = 128,
     epochs = 1
-  ),
-  hyperParamSearch = "random",
-  randomSample = 1
+  )
 )
 
 test_that("setMultiLayerPerceptron works", {
   expect_s3_class(object = modelSettings, class = "modelSettings")
 
-  expect_equal(modelSettings$fitFunction, "DeepPatientLevelPrediction::fitEstimator")
+  expect_equal(modelSettings$settings$train, "DeepPatientLevelPrediction::trainDeepEstimator")
   expect_true(length(modelSettings$param) > 0)
 })
 
 test_that("setMultiLayerPerceptron() defaults to one model", {
   mlp <- setMultiLayerPerceptron()
-  expect_length(mlp$param, 1)
+  expect_length(candidates(mlp), 1)
   expect_equal(
-    mlp$param[[1]][c("numLayers", "sizeHidden", "dropout", "sizeEmbedding")],
+    mlp$param[c("numLayers", "sizeHidden", "dropout", "sizeEmbedding")],
     list(numLayers = 3, sizeHidden = 256, dropout = 0.1, sizeEmbedding = 256)
   )
 })

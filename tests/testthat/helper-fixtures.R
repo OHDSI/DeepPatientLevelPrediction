@@ -72,9 +72,8 @@ delayedAssign("simSmallDataset", torch$utils$data$Subset(
 delayedAssign("simModelSettings", setResNet(
   numLayers = 1, sizeHidden = 16, hiddenFactor = 1,
   residualDropout = c(0, 0.2), hiddenDropout = 0,
-  sizeEmbedding = 16, hyperParamSearch = "random",
-  randomSample = 2,
-  setEstimator(
+  sizeEmbedding = 16,
+  estimatorSettings = setEstimator(
     epochs = 1,
     learningRate = 3e-4
   )
@@ -88,7 +87,7 @@ delayedAssign("simFitEstimatorPath", local({
 }))
 
 delayedAssign("simFitEstimatorResults", local({
-  results <- fitEstimator(
+  results <- PatientLevelPrediction::fitPlp(
     simTrainData$Train,
     modelSettings = simModelSettings,
     analysisId = 1,

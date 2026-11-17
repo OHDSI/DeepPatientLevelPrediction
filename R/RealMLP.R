@@ -38,12 +38,11 @@
 #'   learning-rate schedule, so a `scheduler` is ignored with a warning, and
 #'   its own loss, so `criterion` is not used. Early stopping is possible, but
 #'   the paper trains for all epochs.
-#' @param hyperParamSearch Which kind of hyperparameter search to use: random
-#' sampling or exhaustive grid search. Default: "grid"
-#' @param randomSample How many random samples from hyperparameter space to use
-#' when `hyperParamSearch = "random"`. If there are fewer combinations, each is
-#' used once.
-#' @param randomSampleSeed Random seed to sample hyperparameter combinations
+#' @param hyperParamSearch,randomSample,randomSampleSeed Deprecated. Set the
+#'   search with `hyperparameterSettings =
+#'   PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`. A
+#'   random search given with these is still drawn from the combinations when
+#'   the settings are created.
 #' @param device Deprecated. Use `estimatorSettings = setEstimator(device = )`.
 #'
 #' @return A `modelSettings` object for use with `PatientLevelPrediction`.
@@ -51,12 +50,9 @@
 #' @examples
 #' realMlpSettings <- setRealMLP(
 #'   sizeHidden = c(128, 256),
-#'   dropout = c(0.1, 0.2),
-#'   hyperParamSearch = "random",
-#'   randomSample = 2,
-#'   randomSampleSeed = 42
+#'   dropout = c(0.1, 0.2)
 #' )
-#' length(realMlpSettings$param)
+#' realMlpSettings$param$sizeHidden
 #' @export
 setRealMLP <- function(
   numLayers = 3L,
@@ -90,8 +86,8 @@ setRealMLP <- function(
     earlyStopping = NULL,
     metric = "loss"
   ),
-  hyperParamSearch = "grid",
-  randomSample = 100,
+  hyperParamSearch = NULL,
+  randomSample = NULL,
   randomSampleSeed = NULL,
   device = NULL
 ) {
@@ -195,29 +191,21 @@ setRealMLP <- function(
     tokenAggregation = tokenAggregation,
     featureScaleMode = featureScaleMode
   )
+  # RealMLP() replaces mean by sum in paper mode, which models saved before
+  # this check rely on
+  if (TRUE %in% paperMode && "mean" %in% tokenAggregation) {
+    stop(
+      "tokenAggregation = \"mean\" can't be combined with paperMode = TRUE, ",
+      "which sums the tokens. Use \"auto\", \"sum\" or \"sum_len_norm\"."
+    )
+  }
   createDeepModelSettings(
-    modelType = "RealMLP",
+    modelClass = "RealMLP",
     paramGrid = paramGrid,
     estimatorSettings = estimatorSettings,
     hyperParamSearch = hyperParamSearch,
     randomSample = randomSample,
-    randomSampleSeed = randomSampleSeed,
-    prepareCandidate = function(x) {
-      if (x$tokenAggregation == "auto") {
-        x$tokenAggregation <- if (isTRUE(x$paperMode)) "sum" else "mean"
-      }
-      # RealMLP() replaces mean by sum in paper mode, which models saved
-      # before this check rely on
-      if (isTRUE(x$paperMode) && x$tokenAggregation == "mean") {
-        stop(
-          "tokenAggregation = \"mean\" can't be combined with paperMode = TRUE, ",
-          "which sums the tokens. Use \"auto\", \"sum\" or \"sum_len_norm\"."
-        )
-      }
-      if (x$featureScaleMode == "auto") {
-        x$featureScaleMode <- "scalar"
-      }
-      x
-    }
+    randomSampleSeed = randomSampleSeed
   )
 }
+

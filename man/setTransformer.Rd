@@ -18,8 +18,8 @@ setTransformer(
     0.1), maxSequenceLength = 256, truncation = "tail", timeTokens = TRUE),
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-04, batchSize
     = 512, epochs = 10, seed = NULL, device = "cpu"),
-  hyperParamSearch = "random",
-  randomSample = 1,
+  hyperParamSearch = NULL,
+  randomSample = NULL,
   randomSampleSeed = NULL
 )
 }
@@ -52,18 +52,14 @@ options the encoding does not take give a warning.}
 
 \item{estimatorSettings}{Estimator settings created by \code{\link[=setEstimator]{setEstimator()}}.}
 
-\item{hyperParamSearch}{Hyperparameter-search strategy, either \code{"random"}
-or \code{"grid"}.}
-
-\item{randomSample}{Number of combinations sampled when
-\code{hyperParamSearch = "random"}. If there are fewer combinations, each is
-used once.}
-
-\item{randomSampleSeed}{Random seed used when sampling combinations.}
+\item{hyperParamSearch, randomSample, randomSampleSeed}{Deprecated. Set the
+search with \code{hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()} in \code{runPlp()}. A
+random search given with these is still drawn from the combinations when
+the settings are created.}
 }
 \value{
-A \code{modelSettings} object. Temporal settings are stored as attributes
-on its parameter grid.
+A \code{modelSettings} object. Temporal settings are stored in its
+\code{settings}.
 }
 \description{
 Creates model and hyperparameter-search settings for either a non-temporal
