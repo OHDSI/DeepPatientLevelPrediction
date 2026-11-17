@@ -10,14 +10,12 @@ resSet <- setResNet(
                                    seed = 42,
                                    batchSize = 128,
                                    epochs = 1),
-  hyperParamSearch = "random",
-  randomSample = 1,
-)
+  )
 
 test_that("setResNet works", {
   expect_s3_class(object = resSet, class = "modelSettings")
 
-  expect_equal(resSet$fitFunction, "DeepPatientLevelPrediction::fitEstimator")
+  expect_equal(resSet$settings$train, "DeepPatientLevelPrediction::trainDeepEstimator")
 
   expect_true(length(resSet$param) > 0)
 })
@@ -47,7 +45,7 @@ test_that("ResNet runs end to end with runPlp on Eunomia", {
   skip_if_no_integration()
   # runPlp() catches fitting errors and returns a placeholder model
   expect_equal(
-    attr(res2$model, "predictionFunction"),
+    res2$model$modelDesign$modelSettings$settings$predict,
     "DeepPatientLevelPrediction::predictDeepEstimator"
   )
   trainAndTest <- res2$prediction %>%
@@ -112,8 +110,8 @@ test_that("a residual layer works without dropout", {
 
 test_that("setResNet() defaults to one model, which setDefaultResNet() gave", {
   resnet <- setResNet()
-  expect_length(resnet$param, 1)
-  params <- resnet$param[[1]]
+  expect_length(candidates(resnet), 1)
+  params <- resnet$param
 
   expect_equal(params$numLayers, 6)
   expect_equal(params$sizeHidden, 512)
@@ -121,8 +119,8 @@ test_that("setResNet() defaults to one model, which setDefaultResNet() gave", {
   expect_equal(params$residualDropout, 0.1)
   expect_equal(params$hiddenDropout, 0.4)
   expect_equal(params$sizeEmbedding, 256)
-  expect_equal(resnet$estimatorSettings$weightDecay, 1e-6)
-  expect_equal(resnet$estimatorSettings$epochs, 50)
+  expect_equal(resnet$settings$estimatorSettings$weightDecay, 1e-6)
+  expect_equal(resnet$settings$estimatorSettings$epochs, 50)
 
   expect_warning(
     defaultResNet <- setDefaultResNet(),
@@ -130,15 +128,6 @@ test_that("setResNet() defaults to one model, which setDefaultResNet() gave", {
     fixed = TRUE
   )
   expect_equal(defaultResNet$param, resnet$param)
-  expect_equal(attr(defaultResNet, "settings")$name, "defaultResnet")
-})
-
-test_that("a random search with more samples than combinations runs each once", {
-  settings <- setResNet(
-    numLayers = 1:2, hyperParamSearch = "random", randomSample = 100,
-    randomSampleSeed = 1
-  )
-  expect_setequal(vapply(settings$param, function(x) x$numLayers, numeric(1)), 1:2)
 })
 
 
@@ -164,10 +153,11 @@ test_that("DPLP model settings are stored with the results", {
 
   stored <- DatabaseConnector::querySql(
     connection,
-    "SELECT model_type, model_settings_json FROM main.model_settings;",
+    "SELECT model_type, model_name, model_settings_json FROM main.model_settings;",
     snakeCaseToCamelCase = TRUE
   )
-  expect_equal(stored$modelType, "ResNet")
-  expect_match(stored$modelSettingsJson, "DeepPatientLevelPrediction::fitEstimator", fixed = TRUE)
+  expect_equal(stored$modelType, "binary")
+  expect_equal(stored$modelName, "ResNet")
+  expect_match(stored$modelSettingsJson, "DeepPatientLevelPrediction::trainDeepEstimator", fixed = TRUE)
   expect_match(stored$modelSettingsJson, "numLayers", fixed = TRUE)
 })

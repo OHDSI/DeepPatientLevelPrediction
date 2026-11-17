@@ -160,7 +160,6 @@ class Estimator:
 
         self.best_score = None
         self.best_epoch = None
-        self.learn_rate_schedule = None
         torch_compile = parameters["estimator_settings"].get("compile", False)
         if torch_compile:
             self.model = torch.compile(self.model, dynamic=False)
@@ -478,7 +477,6 @@ class Estimator:
             "loss": scores[best_epoch_index]["loss"],
             "auc": scores[best_epoch_index]["auc"],
         }
-        self.learn_rate_schedule = learning_rates[: (best_epoch_index + 1)]
         metric_name = self.metric["name"] if self.metric else "auc"
         print(f"Loaded best model (based on {metric_name}) from epoch {self.best_epoch}")
         print(f"ValLoss: {self.best_score['loss']}")
@@ -530,38 +528,6 @@ class Estimator:
         else:
             sub_batches = [batch]
         return sub_batches
-
-    def fit_whole_training_set(self, dataset, learning_rates=None):
-        dataloader = self._train_dataloader(dataset)
-        self._maybe_run_data_dependent_init(dataloader)
-        self._maybe_init_output_bias(dataset)
-        if self.apply_dynamic_schedule:
-            if isinstance(learning_rates, list):
-                self.best_epoch = len(learning_rates)
-            elif learning_rates is not None:
-                self.best_epoch = 1
-            else:
-                self.best_epoch = self.epochs
-            self.total_steps = max(1, self.best_epoch * len(dataloader))
-            self.global_step = 0
-            for _ in range(self.best_epoch):
-                self.fit_epoch(dataloader)
-            return
-
-        if isinstance(learning_rates, list):
-            self.best_epoch = len(learning_rates)
-        elif learning_rates is not None:
-            learning_rates = [learning_rates]
-            self.best_epoch = len(learning_rates)
-        else:
-            self.best_epoch = self.epochs
-            learning_rates = [self.base_learning_rate] * self.best_epoch
-
-        for epoch in range(self.best_epoch):
-            for group in self.optimizer.param_groups:
-                group["lr"] = learning_rates[epoch] * group.get("lr_factor", 1.0)
-            self.fit_epoch(dataloader)
-        return
 
     def save(self, path, name):
         save_path = pathlib.Path(path).joinpath(name)

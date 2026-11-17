@@ -236,31 +236,22 @@ test_that("predictions are kept for patients without covariates", {
   settingsList <- list(
     setMultiLayerPerceptron(
       numLayers = 1, sizeHidden = 4, dropout = 0, sizeEmbedding = 4,
-      estimatorSettings = setEstimator(learningRate = 0.01, device = "cpu", seed = 42),
-      randomSample = 1
+      estimatorSettings = setEstimator(learningRate = 0.01, device = "cpu", seed = 42)
     ),
     setResNet(
       numLayers = 1, sizeHidden = 4, hiddenFactor = 1, residualDropout = 0,
       hiddenDropout = 0, sizeEmbedding = 4,
-      estimatorSettings = setEstimator(learningRate = 0.01, device = "cpu", seed = 42),
-      randomSample = 1
+      estimatorSettings = setEstimator(learningRate = 0.01, device = "cpu", seed = 42)
     ),
     setTransformer(
       numBlocks = 1, dimToken = 4, dimOut = 1, numHeads = 2, attDropout = 0,
       ffnDropout = 0, dimHidden = 4,
-      estimatorSettings = setEstimator(learningRate = 0.01, device = "cpu", seed = 42),
-      randomSample = 1
+      estimatorSettings = setEstimator(learningRate = 0.01, device = "cpu", seed = 42)
     ),
     setRealMLP(sizeHidden = 4L, numLayers = 1L, sizeEmbedding = 4L)
   )
   for (settings in settingsList) {
-    parameters <- settings$param[[1]]
-    parameters$modelType <- settings$modelType
-    parameters$feature_info <- dataset$get_feature_info()
-    estimator <- createEstimator(list(
-      modelParameters = parameters,
-      estimatorSettings = settings$estimatorSettings
-    ))
+    estimator <- estimatorFor(settings, dataset$get_feature_info())
     predictions <- as.numeric(estimator$predict_proba(dataset))
     expect_length(predictions, 4)
     expect_true(all(is.finite(predictions)), info = settings$modelType)

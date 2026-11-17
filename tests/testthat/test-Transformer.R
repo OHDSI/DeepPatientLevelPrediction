@@ -10,13 +10,12 @@ settings <- setTransformer(
     learningRate = 3e-4,
     batchSize = 64,
     epochs = 1
-  ),
-  randomSample = 1
+  )
 )
 
 test_that("Transformer settings work", {
   expect_s3_class(object = settings, class = "modelSettings")
-  expect_equal(settings$fitFunction, "DeepPatientLevelPrediction::fitEstimator")
+  expect_equal(settings$settings$train, "DeepPatientLevelPrediction::trainDeepEstimator")
   expect_true(length(settings$param) > 0)
   expect_error(setTransformer(
     numBlocks = 1, dimToken = 50,
@@ -55,8 +54,7 @@ test_that("Transformer settings work", {
       timeTokens = TRUE
     )
   )
-  expect_true(attr(transformerSettings$param, "temporalModel"))
-  temporalSettings <- attr(transformerSettings$param, "temporalSettings")
+  temporalSettings <- transformerSettings$settings$temporalSettings
   expect_equal(temporalSettings$maxSequenceLength, "max")
   expect_equal(temporalSettings$truncation, "tail")
   expect_equal(temporalSettings$timeTokens, TRUE)
@@ -64,7 +62,7 @@ test_that("Transformer settings work", {
 
 test_that("a partial list of temporal settings keeps the other defaults", {
   temporalSettings <- function(...) {
-    attr(setTransformer(temporal = TRUE, temporalSettings = list(...))$param, "temporalSettings")
+    setTransformer(temporal = TRUE, temporalSettings = list(...))$settings$temporalSettings
   }
   # the argument's default has time tokens, and so does a list without them
   expect_true(temporalSettings(maxSequenceLength = 128)$timeTokens)
@@ -77,18 +75,17 @@ test_that("a partial list of temporal settings keeps the other defaults", {
 test_that("positional encoding options may be written in camelCase", {
   settings <- setTransformer(
     temporal = TRUE,
-    temporalSettings = list(positionalEncoding = list(name = "StochasticConvPE", kernelSize = c(3, 5))),
-    hyperParamSearch = "grid"
+    temporalSettings = list(positionalEncoding = list(name = "StochasticConvPE", kernelSize = c(3, 5)))
   )
-  encodings <- lapply(settings$param, function(x) x$positionalEncoding)
+  encodings <- settings$param$positionalEncoding
   expect_equal(sort(vapply(encodings, function(x) x$kernel_size, numeric(1))), c(3, 5))
   expect_equal(unique(lapply(encodings, names)), list(c("name", "kernel_size")))
 })
 
-test_that("fitEstimator with Transformer works", {
+test_that("fitting a Transformer works", {
   skip_if_no_python()
   results <-
-    fitEstimator(simTrainData$Train,
+    PatientLevelPrediction::fitPlp(simTrainData$Train,
       settings,
       analysisId = 1,
       analysisPath = withr::local_tempdir()
@@ -96,7 +93,7 @@ test_that("fitEstimator with Transformer works", {
 
   expect_equal(class(results), "plpModel")
   expect_equal(attr(results, "modelType"), "binary")
-  expect_equal(attr(results, "saveType"), "file")
+  expect_equal(results$modelDesign$modelSettings$settings$saveType, "DeepPatientLevelPrediction::saveLoadDeepEstimator")
 
   # check prediction between 0 and 1
   expect_gt(min(results$prediction$value), 0)
@@ -153,33 +150,31 @@ test_that("setTransformer() defaults to the model setDefaultTransformer() gave",
   )
   transformer <- setTransformer()
   expect_equal(defaultTransformer$param, transformer$param)
-  expect_equal(transformer$estimatorSettings$weightDecay, 1e-4)
-  expect_equal(transformer$estimatorSettings$batchSize, 512)
-  params <- defaultTransformer$param[[1]]
+  expect_equal(transformer$settings$estimatorSettings$weightDecay, 1e-4)
+  expect_equal(transformer$settings$estimatorSettings$batchSize, 512)
+  params <- defaultTransformer$param
 
   expect_equal(params$numBlocks, 3)
   expect_equal(params$dimToken, 192)
   expect_equal(params$numHeads, 8)
   expect_equal(params$attDropout, 0.2)
-
-  settings <- attr(defaultTransformer, "settings")
-
-  expect_equal(settings$name, "defaultTransformer")
 })
 
 test_that("dimHidden ratio works as expected", {
-  randomSample <- 4
   dimToken <- c(64, 128, 256, 512)
   dimHiddenRatio <- 2
   modelSettings <- setTransformer(
     dimToken = dimToken,
     dimHiddenRatio = dimHiddenRatio,
-    dimHidden = NULL,
-    randomSample = randomSample
+    dimHidden = NULL
   )
-  dimHidden <- unlist(lapply(modelSettings$param, function(x) x$dimHidden))
-  tokens <- unlist(lapply(modelSettings$param, function(x) x$dimToken))
-  testthat::expect_true(all(dimHidden == dimHiddenRatio * tokens))
+  expect_equal(modelSettings$param$dimHiddenRatio, dimHiddenRatio)
+  for (token in dimToken) {
+    candidate <- firstCandidate(modelSettings)
+    candidate$dimToken <- token
+    parameters <- estimatorParameters(candidate, modelSettings$settings)
+    expect_equal(parameters$modelParameters$dimHidden, dimHiddenRatio * token)
+  }
   testthat::expect_error(setTransformer(
     dimHidden = NULL,
     dimHiddenRatio = NULL
@@ -267,11 +262,10 @@ test_that("temporal transformer works", {
       learningRate = 3e-4,
       batchSize = 64,
       epochs = 1
-    ),
-    randomSample = 1
+    )
   )
   results <-
-    fitEstimator(trainData$Train,
+    PatientLevelPrediction::fitPlp(trainData$Train,
       settings,
       analysisId = "temporalTransformer",
       analysisPath = withr::local_tempdir()
@@ -279,7 +273,7 @@ test_that("temporal transformer works", {
 
   expect_equal(class(results), "plpModel")
   expect_equal(attr(results, "modelType"), "binary")
-  expect_equal(attr(results, "saveType"), "file")
+  expect_equal(results$modelDesign$modelSettings$settings$saveType, "DeepPatientLevelPrediction::saveLoadDeepEstimator")
 
   # check prediction between 0 and 1
   expect_gt(min(results$prediction$value), 0)
@@ -294,12 +288,11 @@ test_that("Positional encodings work", {
     temporal = FALSE,
     temporalSettings = list(
       positionalEncoding = list(list(name = "A"), list(name = "B"))
-    ),
-    hyperParamSearch = "grid"
+    )
   )
 
-  expect_equal(length(results$param), 1)
-  expect_false("positionalEncoding" %in% names(results$param[[1]]))
+  expect_equal(length(candidates(results)), 1)
+  expect_false("positionalEncoding" %in% names(results$param))
 
 
   results <- setTransformer(
@@ -307,13 +300,12 @@ test_that("Positional encodings work", {
     temporalSettings = list(
       positionalEncoding = NULL,
       maxSequenceLength = 256
-    ),
-    hyperParamSearch = "grid"
+    )
   )
   # if temporal is TRUE and positionalEncoding is NULL, it should not be set
   # and accounted for in the hyperparameter search
-  expect_equal(length(results$param), 1)
-  expect_false("positionalEncoding" %in% names(results$param[[1]]))
+  expect_equal(length(candidates(results)), 1)
+  expect_false("positionalEncoding" %in% names(results$param))
 
 
 
@@ -325,9 +317,9 @@ test_that("Positional encodings work", {
     )
   )
 
-  expect_equal(length(results$param), 1)
-  expect_true("positionalEncoding" %in% names(results$param[[1]]))
-  expect_equal(results$param[[1]]$positionalEncoding, list(name = "SinusoidalPE"))
+  expect_equal(length(candidates(results)), 1)
+  expect_true("positionalEncoding" %in% names(results$param))
+  expect_equal(results$param$positionalEncoding[[1]], list(name = "SinusoidalPE"))
 
   # Handles a single PE provided as a list
   peConfig <- list(name = "LearnablePE", dropout = 0.25)
@@ -336,13 +328,12 @@ test_that("Positional encodings work", {
     temporalSettings = list(
       positionalEncoding = peConfig,
       maxSequenceLength = 256
-    ),
-    hyperParamSearch = "grid"
+    )
   )
 
-  expect_equal(length(results$param), 1)
-  expect_true("positionalEncoding" %in% names(results$param[[1]]))
-  expect_equal(results$param[[1]]$positionalEncoding, peConfig)
+  expect_equal(length(candidates(results)), 1)
+  expect_true("positionalEncoding" %in% names(results$param))
+  expect_equal(results$param$positionalEncoding[[1]], peConfig)
 
   # Handles multiple PEs provided
   peConfigs <- list(
@@ -355,14 +346,13 @@ test_that("Positional encodings work", {
     temporalSettings = list(
       positionalEncoding = peConfigs,
       maxSequenceLength = 256
-    ),
-    hyperParamSearch = "grid"
+    )
   )
 
-  expect_equal(length(results$param), 2)
-  expect_true("positionalEncoding" %in% names(results$param[[1]]))
-  expect_equal(results$param[[1]]$positionalEncoding, peConfigs[[1]])
-  expect_equal(results$param[[2]]$positionalEncoding, peConfigs[[2]])
+  expect_equal(length(candidates(results)), 2)
+  expect_true("positionalEncoding" %in% names(results$param))
+  expect_equal(results$param$positionalEncoding[[1]], peConfigs[[1]])
+  expect_equal(results$param$positionalEncoding[[2]], peConfigs[[2]])
 
 
   # This tests searching over parameters *within* one PE type.
@@ -373,15 +363,14 @@ test_that("Positional encodings work", {
     temporalSettings = list(
       positionalEncoding = peConfig,
       maxSequenceLength = 256
-    ),
-    hyperParamSearch = "grid"
+    )
   )
 
-  expect_equal(length(results$param), 2)
-  expect_true("positionalEncoding" %in% names(results$param[[1]]))
+  expect_equal(length(candidates(results)), 2)
+  expect_true("positionalEncoding" %in% names(results$param))
 
-  expect_equal(results$param[[1]]$positionalEncoding, list(name = "SinusoidalPE", dropout = 0.1))
-  expect_equal(results$param[[2]]$positionalEncoding, list(name = "SinusoidalPE", dropout = 0.2))
+  expect_equal(results$param$positionalEncoding[[1]], list(name = "SinusoidalPE", dropout = 0.1))
+  expect_equal(results$param$positionalEncoding[[2]], list(name = "SinusoidalPE", dropout = 0.2))
 
   # This tests searching over multiple PEs with parameter values.
   peConfig <- list(
@@ -395,16 +384,15 @@ test_that("Positional encodings work", {
     temporalSettings = list(
       positionalEncoding = peConfig,
       maxSequenceLength = 256
-    ),
-    hyperParamSearch = "grid"
+    )
   )
 
   # Expected number of combinations = 2 (for dimToken) * (2 + 1) (for PEs) = 6
-  expect_equal(length(results$param), 6)
-  expect_true("positionalEncoding" %in% names(results$param[[1]]))
+  expect_equal(length(candidates(results)), 6)
+  expect_true("positionalEncoding" %in% names(results$param))
 
   # Spot-check some of the combinations to ensure correctness
-  paramSummary <- sapply(results$param, function(p) {
+  paramSummary <- sapply(candidates(results), function(p) {
     paste0("dimToken=", p$dimToken, ", PE_name=", p$positionalEncoding$name, ", dropout=", p$positionalEncoding$dropout)
   })
 

@@ -16,54 +16,101 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Builds the modelSettings of every model: the hyperparameter combinations of
-# paramGrid and of the estimator settings with several values, sampled when
-# hyperParamSearch is "random".
+# Builds the modelSettings of every model in PatientLevelPrediction's layout:
+# `param` defines the hyperparameter values, from which PatientLevelPrediction
+# draws the candidates as its hyperparameter settings say, and `settings` holds
+# the model's settings and the hooks that PatientLevelPrediction calls.
 #
-# prepareCandidate, if given, is applied to each combination, for settings that
-# depend on others, such as a hidden size given as a ratio of the token size.
-createDeepModelSettings <- function(modelType,
+# paramGrid holds the model's hyperparameters; estimator settings with several
+# values are added as hyperparameters named "estimator.<setting>". The other
+# settings, such as the temporal settings, go into `settings`.
+createDeepModelSettings <- function(modelClass,
                                     paramGrid,
                                     estimatorSettings,
-                                    hyperParamSearch,
-                                    randomSample,
-                                    randomSampleSeed,
-                                    prepareCandidate = NULL) {
+                                    hyperParamSearch = NULL,
+                                    randomSample = NULL,
+                                    randomSampleSeed = NULL,
+                                    settings = list()) {
+  param <- c(paramGrid, estimatorSettings$paramsToTune)
+  param <- applyDeprecatedSearch(
+    param, hyperParamSearch, randomSample, randomSampleSeed
+  )
+  if (!is.null(names(param))) {
+    warnLargeGrid(param)
+  }
+
+  settings <- c(
+    list(
+      modelName = modelClass,
+      modelType = "binary",
+      modelClass = modelClass,
+      seed = estimatorSettings$seed,
+      estimatorSettings = estimatorSettings
+    ),
+    settings,
+    list(
+      prepareData = "DeepPatientLevelPrediction::prepareDeepData",
+      train = "DeepPatientLevelPrediction::trainDeepEstimator",
+      predict = "DeepPatientLevelPrediction::predictDeepEstimator",
+      saveType = "DeepPatientLevelPrediction::saveLoadDeepEstimator"
+    )
+  )
+  structure(list(param = param, settings = settings), class = "modelSettings")
+}
+
+# hyperParamSearch, randomSample and randomSampleSeed set the search before
+# PatientLevelPrediction's hyperparameter settings did. A random search given
+# with them is still drawn here, and PatientLevelPrediction's grid search then
+# fits exactly the drawn candidates.
+applyDeprecatedSearch <- function(param,
+                                  hyperParamSearch,
+                                  randomSample,
+                                  randomSampleSeed) {
+  if (is.null(hyperParamSearch) && is.null(randomSample) &&
+    is.null(randomSampleSeed)) {
+    return(param)
+  }
+  warning(
+    "`hyperParamSearch`, `randomSample` and `randomSampleSeed` are deprecated. ",
+    "Set the search with `hyperparameterSettings = ",
+    "PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`, ",
+    "for example `search = \"random\", sampleSize = 100`.",
+    call. = FALSE
+  )
+  hyperParamSearch <- hyperParamSearch %||%
+    if (is.null(randomSample)) "grid" else "random"
   checkIsClass(hyperParamSearch, "character")
   checkInStringVector(hyperParamSearch, c("random", "grid"))
-
+  randomSample <- randomSample %||% 100
   checkIsClass(randomSample, c("numeric", "integer"))
   checkHigherEqual(randomSample, 1)
-
   checkIsClass(randomSampleSeed, c("numeric", "integer", "NULL"))
-
-  param <- PatientLevelPrediction::listCartesian(
-    c(paramGrid, estimatorSettings$paramsToTune)
-  )
-  if (!is.null(prepareCandidate)) {
-    param <- lapply(param, prepareCandidate)
+  if (hyperParamSearch == "grid") {
+    return(param)
   }
+  candidates <- PatientLevelPrediction::listCartesian(param)
+  # asking for more samples than there are combinations runs each once
+  randomSample <- min(randomSample, length(candidates))
+  suppressWarnings(withr::with_seed(randomSampleSeed, {
+    candidates <- candidates[sample(length(candidates), randomSample)]
+  }))
+  candidates
+}
 
-  if (hyperParamSearch == "random") {
-    # asking for more samples than there are combinations runs each once, so
-    # that the default randomSample works with one combination
-    randomSample <- min(randomSample, length(param))
-    suppressWarnings(withr::with_seed(randomSampleSeed, {
-      param <- param[sample(
-        length(param),
-        randomSample
-      )]
-    }))
+# PatientLevelPrediction's default search fits every combination, which for a
+# deep model with several values for many hyperparameters takes very long.
+warnLargeGrid <- function(param, limit = 1000) {
+  combinations <- prod(lengths(param))
+  if (combinations > limit) {
+    warning(
+      "These settings define ", format(combinations, big.mark = ","),
+      " hyperparameter combinations. PatientLevelPrediction's default grid ",
+      "search fits every one of them; for a random search use ",
+      "`hyperparameterSettings = PatientLevelPrediction::",
+      "createHyperparameterSettings(search = \"random\", sampleSize = )` in ",
+      "`runPlp()`.",
+      call. = FALSE
+    )
   }
-
-  results <- list(
-    fitFunction = "DeepPatientLevelPrediction::fitEstimator",
-    param = param,
-    estimatorSettings = estimatorSettings,
-    saveType = "file",
-    modelType = modelType
-  )
-  attr(results$param, "settings")$modelType <- modelType
-  class(results) <- "modelSettings"
-  results
+  invisible(combinations)
 }

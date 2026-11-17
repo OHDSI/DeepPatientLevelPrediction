@@ -19,10 +19,11 @@ setEstimator(
   metric = "auc",
   accumulationSteps = NULL,
   seed = NULL,
-  trainValidationSplit = FALSE,
+  trainValidationSplit = NULL,
   initOutputBias = TRUE,
   gradClipNorm = NULL,
-  deterministic = FALSE
+  deterministic = FALSE,
+  holdoutFraction = 0.1
 )
 }
 \arguments{
@@ -63,8 +64,9 @@ gradients, or a function evaluated when training begins.}
 \item{seed}{Random seed used to initialize the model. A seed is generated
 when this is \code{NULL}.}
 
-\item{trainValidationSplit}{Whether to use a train-validation split for
-model selection instead of cross-validation.}
+\item{trainValidationSplit}{Deprecated. To score each hyperparameter
+candidate on one validation fold instead of cross-validating it, use
+\code{PatientLevelPrediction::createHyperparameterSettings(validation = "trainValidation")} in \code{runPlp()}.}
 
 \item{initOutputBias}{Whether to start the bias of the output layer at the
 log-odds of the outcome rate in the training data, so that the first
@@ -85,6 +87,11 @@ hyperparameters.}
 so that training with the same seed and data gives the same model each
 time. This matters mostly on a GPU, and makes training slower. Operations
 that have no deterministic version give a warning.}
+
+\item{holdoutFraction}{The fraction of the training data held out, stratified
+by outcome, to choose the best epoch and to stop early. Each fit, in the
+hyperparameter search and of the final model, holds out its own rows and
+is trained on the rest.}
 }
 \value{
 A list of estimator settings used by the model-setting functions.

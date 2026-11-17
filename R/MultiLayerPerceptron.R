@@ -23,20 +23,20 @@
 #'
 #' @details
 #' The defaults define one model. To search hyperparameters, give several
-#' values; the example shows the search space that the package used to search
-#' by default.
+#' values; `PatientLevelPrediction` searches them as its hyperparameter
+#' settings say. The example shows the search space that the package used to
+#' search by default.
 #'
 #' @param numLayers Number of hidden layers.
 #' @param sizeHidden Number of units in each hidden layer.
 #' @param dropout Dropout probability.
 #' @param sizeEmbedding Embedding dimension.
 #' @param estimatorSettings Estimator settings created by [setEstimator()].
-#' @param hyperParamSearch Hyperparameter-search strategy, either `"random"`
-#'   or `"grid"`.
-#' @param randomSample Number of combinations sampled when
-#'   `hyperParamSearch = "random"`. If there are fewer combinations, each is
-#'   used once.
-#' @param randomSampleSeed Random seed used when sampling combinations.
+#' @param hyperParamSearch,randomSample,randomSampleSeed Deprecated. Set the
+#'   search with `hyperparameterSettings =
+#'   PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`. A
+#'   random search given with these is still drawn from the combinations when
+#'   the settings are created.
 #'
 #' @return A `modelSettings` object for use with `PatientLevelPrediction`.
 #'
@@ -44,7 +44,7 @@
 #' # one model, with the default hyperparameters
 #' mlpSettings <- setMultiLayerPerceptron()
 #'
-#' # a random search over 100 of the 1,792 combinations of this space
+#' # a search space of 1,792 combinations
 #' mlpSearch <- setMultiLayerPerceptron(
 #'   numLayers = 1:8,
 #'   sizeHidden = 2^(6:9),
@@ -55,11 +55,13 @@
 #'     weightDecay = c(1e-6, 1e-3),
 #'     batchSize = 1024,
 #'     epochs = 30
-#'   ),
-#'   hyperParamSearch = "random",
-#'   randomSample = 100,
-#'   randomSampleSeed = 42
+#'   )
 #' )
+#' # fit a random search of 100 of its combinations with
+#' # PatientLevelPrediction::runPlp(..., hyperparameterSettings =
+#' #   PatientLevelPrediction::createHyperparameterSettings(
+#' #     search = "random", sampleSize = 100, randomSeed = 42
+#' #   ))
 #'
 #' @export
 setMultiLayerPerceptron <- function(numLayers = 3,
@@ -74,8 +76,8 @@ setMultiLayerPerceptron <- function(numLayers = 3,
                                         epochs = 50,
                                         device = "cpu"
                                       ),
-                                    hyperParamSearch = "random",
-                                    randomSample = 100,
+                                    hyperParamSearch = NULL,
+                                    randomSample = NULL,
                                     randomSampleSeed = NULL) {
   checkIsClass(numLayers, c("integer", "numeric"))
   checkHigherEqual(numLayers, 1)
@@ -98,7 +100,7 @@ setMultiLayerPerceptron <- function(numLayers = 3,
   )
 
   createDeepModelSettings(
-    modelType = "MultiLayerPerceptron",
+    modelClass = "MultiLayerPerceptron",
     paramGrid = paramGrid,
     estimatorSettings = estimatorSettings,
     hyperParamSearch = hyperParamSearch,

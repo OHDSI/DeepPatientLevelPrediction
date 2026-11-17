@@ -81,9 +81,7 @@ setCustomEmbeddingModel <- function(
                                        batchSize = 256,
                                        epochs = 2,
                                        seed = NULL,
-                                       device = "cpu"),
-      hyperParamSearch = "random",
-      randomSample = 1
+                                       device = "cpu")
     ),
     embeddingsClass = "CustomEmbeddings",
     curvature = 1
@@ -102,14 +100,11 @@ setCustomEmbeddingModel <- function(
   }
   
   # plain data, from which the Estimator builds the strategy in Python
-  modelSettings$estimatorSettings$initStrategy <- list(
+  modelSettings$settings$estimatorSettings$initStrategy <- list(
     name = "customEmbedding",
     embeddingClass = embeddingsClass,
     embeddingFile = embeddingFilePath,
     curvature = curvature
   )
-  transformerSettings <- modelSettings
-
-  attr(transformerSettings, "settings")$name <- "CustomEmbeddingModel"
-  return(transformerSettings)
+  modelSettings
 }

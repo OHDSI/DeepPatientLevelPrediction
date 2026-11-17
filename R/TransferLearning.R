@@ -65,14 +65,13 @@
 #'   residualDropout = 0,
 #'   hiddenDropout = 0,
 #'   sizeEmbedding = 8,
-#'   hyperParamSearch = "grid",
 #'   estimatorSettings = setEstimator(
 #'     learningRate = 0.001, batchSize = 64, epochs = 1, seed = 42
 #'   )
 #' )
 #' analysisPath <- tempfile("deep-plp-example-")
 #' dir.create(analysisPath)
-#' model <- fitEstimator(
+#' model <- PatientLevelPrediction::fitPlp(
 #'   trainData = splitData$Train,
 #'   modelSettings = modelSettings,
 #'   analysisId = 1,
@@ -88,14 +87,13 @@
 #'     learningRate = 0.001, batchSize = 64, epochs = 1, seed = 42
 #'   )
 #' )
-#' finetuneSettings$modelType
+#' finetuneSettings$settings$modelClass
 #'
 #' # Clean up this example's files. In real use, keep modelPath until
 #' # fine-tuning finishes: finetuneSettings refers to the saved model files.
 #' Andromeda::close(splitData$Train$covariateData)
 #' Andromeda::close(plpData$covariateData)
 #' unlink(analysisPath, recursive = TRUE)
-#' unlink(model$model, recursive = TRUE)
 #' }
 #' @export
 setFinetuner <- function(modelPath,
@@ -118,19 +116,18 @@ setFinetuner <- function(modelPath,
   plpModel <- PatientLevelPrediction::loadPlpModel(modelPath)
   estimatorSettings$finetuneModelPath <-
     normalizePath(file.path(plpModel$model, "DeepEstimatorModel.pt"))
-  modelType <-
+  # models saved before the settings were in PatientLevelPrediction's layout
+  # name their class in modelType
+  modelClass <- plpModel$modelDesign$modelSettings$settings$modelClass %||%
     plpModel$modelDesign$modelSettings$modelType
-  
+
   estimatorSettings$initStrategy <- list(name = "finetune")
-  
-  results <- createDeepModelSettings(
-    modelType = modelType,
+
+  createDeepModelSettings(
+    modelClass = modelClass,
     paramGrid = list(modelPath = modelPath),
     estimatorSettings = estimatorSettings,
-    hyperParamSearch = "grid",
-    randomSample = 1,
-    randomSampleSeed = NULL
+    # the fine-tuned model keeps the columns of the model it starts from
+    settings = list(sourceModelPath = normalizePath(modelPath))
   )
-  attr(results$param, "settings")$modelType <- "Finetuner"
-  results
 }

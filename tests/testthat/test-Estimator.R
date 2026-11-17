@@ -80,11 +80,8 @@ test_that("estimator fitting works", {
   oldWeights <- estimator$model$head$weight$mean()$item()
 
   quietly({
-    estimator$fit_whole_training_set(simSmallDataset, estimator$learn_rate_schedule)
+    estimator$fit(simSmallDataset, simSmallDataset)
   })
-
-  expect_equal(estimator$optimizer$param_groups[[1]]$lr,
-               tail(estimator$learn_rate_schedule, 1)[[1]])
 
   newWeights <- estimator$model$head$weight$mean()$item()
 
@@ -129,14 +126,6 @@ test_that("estimator fitting works", {
 
   expect_equal(estimator$metric$mode, "min")
   expect_equal(estimator$metric$name, "loss")
-
-  quietly({
-    estimator$fit_whole_training_set(simSmallDataset, estimator$learn_rate_schedule)
-  })
-
-  expect_equal(estimator$learn_rate_schedule[[estimator$best_epoch]],
-               estimator$optimizer$param_groups[[1]]$lr)
-
 })
 
 test_that("early stopping works", {
@@ -243,12 +232,17 @@ test_that("Estimator fit function works", {
 
   expect_equal(class(simFitEstimatorResults), "plpModel")
   expect_equal(attr(simFitEstimatorResults, "modelType"), "binary")
-  expect_equal(attr(simFitEstimatorResults, "saveType"), "file")
+  expect_equal(
+    simFitEstimatorResults$modelDesign$modelSettings$settings$saveType,
+    "DeepPatientLevelPrediction::saveLoadDeepEstimator"
+  )
   fakeTrainData <- simTrainData
   fakeTrainData$Train$covariateData <- list(fakeCovData = c("Fake"))
-  expect_error(fitEstimator(fakeTrainData$Train,
-                            simModelSettings, analysisId = 1,
-                            analysisPath = withr::local_tempdir()), "must be a CovariateData object", fixed = TRUE)
+  expect_error(
+    prepareDeepData(fakeTrainData$Train, settings = simModelSettings$settings),
+    "must be a CovariateData object",
+    fixed = TRUE
+  )
 })
 
 test_that("predictDeepEstimator works", {
@@ -387,25 +381,24 @@ test_that("setEstimator with hyperparameters", {
   modelSettings <- setResNet(numLayers = 1, sizeHidden = 64,
                              hiddenFactor = 1, residualDropout = 0.2,
                              hiddenDropout = 0.2, sizeEmbedding = 128,
-                             estimatorSettings = estimatorSettings,
-                             hyperParamSearch = "grid")
+                             estimatorSettings = estimatorSettings)
 
-  expect_true(length(modelSettings$param) == 8)
-  expect_true(length(unique(lapply(modelSettings$param,
+  candidateList <- candidates(modelSettings)
+  expect_true(length(candidateList) == 8)
+  expect_true(length(unique(lapply(candidateList,
                                    function(x) x$estimator.metric))) == 2)
-  expect_true(length(unique(lapply(modelSettings$param,
+  expect_true(length(unique(lapply(candidateList,
                                    function(x) x$estimator.learningRate))) == 2)
-  expect_true(length(unique(lapply(modelSettings$param, function(x) {
+  expect_true(length(unique(lapply(candidateList, function(x) {
     x$estimator.earlyStopping.patience
   }))) == 2)
 
   fitParams <-
-    names(modelSettings$param[[1]])[grepl("^estimator",
-                                          names(modelSettings$param[[1]]))]
+    names(candidateList[[1]])[grepl("^estimator", names(candidateList[[1]]))]
 
   estimatorSettings2 <-
     fillEstimatorSettings(estimatorSettings, fitParams,
-                          paramSearch = modelSettings$param[[8]])
+                          paramSearch = candidateList[[8]])
 
   expect_equal(estimatorSettings2$learningRate, 1e-3)
   expect_equal(as.character(estimatorSettings2$metric), "auprc")
@@ -426,11 +419,7 @@ test_that("device as a function argument works", {
                                     learningRate = 3e-4)
 
   model <- setResNet(estimatorSettings = estimatorSettings)
-  model$param[[1]]$feature_info <- featureInfo
-  model$param[[1]]$modelType <- "ResNet"
-  parameters <- list(modelParameters = model$param[[1]],
-                     estimatorSettings = estimatorSettings)
-  estimator <- createEstimator(parameters = parameters)
+  estimator <- estimatorFor(model, featureInfo)
 
   expect_equal(estimator$device, "cpu")
 
@@ -440,11 +429,7 @@ test_that("device as a function argument works", {
                                     learningRate = 3e-4)
 
   model <- setResNet(estimatorSettings = estimatorSettings)
-  model$param[[1]]$feature_info <- featureInfo
-  model$param[[1]]$modelType <- "ResNet"
-  parameters <- list(modelParameters = model$param[[1]],
-                     estimatorSettings = estimatorSettings)
-  estimator <- createEstimator(parameters = parameters)
+  estimator <- estimatorFor(model, featureInfo)
 
   expect_equal(estimator$device, "meta")
 
@@ -496,11 +481,7 @@ test_that("accumulationSteps as a function argument works", {
                                     batchSize = 128)
 
   model <- setResNet(estimatorSettings = estimatorSettings)
-  model$param[[1]]$feature_info <- featureInfo
-  model$param[[1]]$modelType <- "ResNet"
-  parameters <- list(modelParameters = model$param[[1]],
-                     estimatorSettings = estimatorSettings)
-  estimator <- createEstimator(parameters = parameters)
+  estimator <- estimatorFor(model, featureInfo)
 
   expect_equal(estimator$accumulation_steps, 1)
 
@@ -511,46 +492,12 @@ test_that("accumulationSteps as a function argument works", {
                                     batchSize = 128)
 
   model <- setResNet(estimatorSettings = estimatorSettings)
-  model$param[[1]]$feature_info <- featureInfo
-  model$param[[1]]$modelType <- "ResNet"
-  parameters <- list(modelParameters = model$param[[1]],
-                     estimatorSettings = estimatorSettings)
-  estimator <- createEstimator(parameters = parameters)
+  estimator <- estimatorFor(model, featureInfo)
 
   expect_equal(estimator$accumulation_steps, 4)
 
 
 
-})
-
-test_that("train-validation split functionality works", {
-  estimatorSettings <-
-    setEstimator(learningRate = 3e-4,
-                 weightDecay = 0.0,
-                 batchSize = 128,
-                 epochs = 1,
-                 device = "cpu",
-                 seed = 42,
-                 optimizer = torch$optim$AdamW,
-                 criterion = torch$nn$BCEWithLogitsLoss,
-                 metric = "loss",
-                 scheduler =
-                 list(fun = torch$optim$lr_scheduler$ReduceLROnPlateau,
-                      params = list(patience = 1)),
-                 earlyStopping = NULL,
-                 trainValidationSplit = TRUE)
-  modelSettings <- setResNet(numLayers = 1, sizeHidden = 16,
-                             hiddenFactor = 1, residualDropout = 0,
-                             hiddenDropout = 0, sizeEmbedding = 8,
-                             estimatorSettings = estimatorSettings,
-                             randomSample = 1)
-
-  fitResult <- fitEstimator(simTrainData$Train, modelSettings, analysisId = 1, analysisPath = withr::local_tempdir())
-
-  expect_s3_class(fitResult, "plpModel")
-  uniqueEvalTypes <- unique(fitResult$prediction$evaluationType)
-  expect_true("Validation" %in% uniqueEvalTypes)
-  expect_true("Train" %in% uniqueEvalTypes)
 })
 
 test_that("Estimator tie-breaking chooses the last best epoch", {
@@ -651,10 +598,10 @@ test_that("the output bias starts at the outcome rate of the training data", {
   data <- py$LabelledData(seq_along(y), y)
 
   estimator <- py$bias_estimator(Estimator, py$HeadModel)
-  estimator$fit_whole_training_set(data, list(0))
+  quietly(estimator$fit(data, data))
   expect_equal(asNumeric(estimator$model$head$bias), qlogis(2 / 8), tolerance = 1e-6)
 
-  # a cross-validation fit uses the outcome rate of its training fold only
+  # a fit uses the outcome rate of the data it is trained on only
   estimator <- py$bias_estimator(Estimator, py$HeadModel)
   estimator$fit(
     torch$utils$data$Subset(data, indices = 0:3),
@@ -664,7 +611,7 @@ test_that("the output bias starts at the outcome rate of the training data", {
 
   # transformer heads keep their linear layer in head.linear
   estimator <- py$bias_estimator(Estimator, py$WrappedHeadModel)
-  estimator$fit_whole_training_set(data, list(0))
+  quietly(estimator$fit(data, data))
   expect_equal(asNumeric(estimator$model$head$linear$bias), qlogis(2 / 8), tolerance = 1e-6)
 })
 
@@ -681,7 +628,7 @@ test_that("the output bias is left alone when switched off or the model has its 
   for (case in cases) {
     estimator <- py$bias_estimator(Estimator, case$model, init_output_bias = case$init)
     before <- asNumeric(estimator$model$head$bias)
-    estimator$fit_whole_training_set(data, list(0))
+    quietly(estimator$fit(data, data))
     expect_equal(asNumeric(estimator$model$head$bias), before)
   }
 })
@@ -708,8 +655,8 @@ test_that("gradient clipping limits the gradient norm of each optimizer step", {
   y <- c(1, 0, 0, 0, 0, 0, 0, 1)
   data <- py$ToyData(seq_along(y), y)
   weightAfterOneStep <- function(...) {
-    estimator <- py$toy_estimator(Estimator, batch_size = 8L, ...)
-    estimator$fit_whole_training_set(data, list(1.0))
+    estimator <- py$toy_estimator(Estimator, batch_size = 8L, epochs = 1L, learning_rate = 1.0, ...)
+    quietly(estimator$fit(data, data))
     estimator$model$weight$item()
   }
   # at weight 0 the gradient of the summed loss is sum((0.5 - y) * x) = 9, and
@@ -778,29 +725,28 @@ test_that("validation works when its last batch has a single patient", {
     numLayers = 1, sizeHidden = 4, dropout = 0, sizeEmbedding = 4,
     estimatorSettings = setEstimator(
       learningRate = 0.01, batchSize = 3, epochs = 1, device = "cpu", seed = 42
-    ),
-    randomSample = 1
+    )
   )
-  result <- gridCvDeep(
-    mappedData = data, labels = createMockLabels(), modelSettings = settings,
-    modelLocation = withr::local_tempdir(), analysisPath = withr::local_tempdir()
-  )
-  cv <- result$prediction[result$prediction$evaluationType == "CV", ]
-  expect_equal(nrow(cv), 8)
+  dataset <- deepData(createDataset(data, createMockLabels()))
+  estimator <- estimatorFor(settings, dataset$dataset$get_feature_info())
+  validation <- torchDataset(dataset[5:8])
+  quietly(estimator$fit(torchDataset(dataset[1:4]), validation))
+  expect_length(as.numeric(estimator$predict_proba(validation)), 4)
 })
 
-test_that("final fitting trains when the data is smaller than one batch", {
+test_that("fitting trains when the data is smaller than one batch", {
   skip_if_no_python()
   toy <- toyPython()
   estimator <- toy$toy_estimator(
     importModule("Estimator")$Estimator, batch_size = 512L, epochs = 1L
   )
-  estimator$fit_whole_training_set(toy$ToyData(c(-1, 1), c(0, 1)))
+  data <- toy$ToyData(c(-1, 1), c(0, 1))
+  quietly(estimator$fit(data, data))
   expect_false(estimator$model$weight$item() == 0)
 
   emptyEstimator <- toy$toy_estimator(importModule("Estimator")$Estimator)
   expect_error(
-    emptyEstimator$fit_whole_training_set(toy$ToyData(numeric(), numeric())),
+    emptyEstimator$fit(toy$ToyData(numeric(), numeric()), data),
     "empty dataset"
   )
 })

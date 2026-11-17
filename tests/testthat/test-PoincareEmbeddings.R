@@ -28,13 +28,16 @@ expectPoincareEmbeddingsKept <- function(modelSettings) {
     modelSettings = modelSettings,
     embeddingsClass = "PoincareEmbeddings"
   )
-  results <- quietly(fitEstimator(
+  results <- quietly(PatientLevelPrediction::fitPlp(
     simTrainData$Train,
     modelSettings = settings,
     analysisId = "Poincare",
     analysisPath = withr::local_tempdir()
   ))
-  model <- torch$load(file.path(results$model, "DeepEstimatorModel.pt"), weights_only = FALSE)
+  saved <- PatientLevelPrediction::savePlpModel(
+    results, file.path(withr::local_tempdir(), "plpModel")
+  )
+  model <- torch$load(file.path(saved, "model", "DeepEstimatorModel.pt"), weights_only = FALSE)
 
   customModelEmbeddings <- model$model_state_dict$embedding.custom_embeddings.weight
   conceptsInData <- results$covariateImportance %>%
@@ -71,8 +74,7 @@ test_that("ResNet with poincare works", {
     hiddenFactor = 1,
     residualDropout = 0.0,
     hiddenDropout = 0.0,
-    estimatorSettings = quickEstimator(),
-    randomSample = 1
+    estimatorSettings = quickEstimator()
   ))
 })
 
@@ -83,8 +85,7 @@ test_that("MLP with poincare works", {
     sizeEmbedding = 6,
     sizeHidden = 12,
     dropout = 0.0,
-    estimatorSettings = quickEstimator(),
-    randomSample = 1
+    estimatorSettings = quickEstimator()
   ))
 })
 
@@ -178,19 +179,12 @@ test_that("setCustomEmbeddingModel passes the curvature to Poincare embeddings",
     embeddingFilePath = embeddingFile,
     modelSettings = setMultiLayerPerceptron(
       numLayers = 1, sizeHidden = 4, dropout = 0, sizeEmbedding = 2,
-      estimatorSettings = setEstimator(learningRate = 0.001, device = "cpu", seed = 42),
-      randomSample = 1
+      estimatorSettings = setEstimator(learningRate = 0.001, device = "cpu", seed = 42)
     ),
     embeddingsClass = "PoincareEmbeddings",
     curvature = 2
   )
-  parameters <- settings$param[[1]]
-  parameters$modelType <- settings$modelType
-  parameters$feature_info <- mappedFeatureInfo()
-  estimator <- createEstimator(list(
-    modelParameters = parameters,
-    estimatorSettings = settings$estimatorSettings
-  ))
+  estimator <- estimatorFor(settings, mappedFeatureInfo())
   expect_equal(estimator$model$embedding$curvature, 2)
   expect_error(
     setCustomEmbeddingModel(embeddingFilePath = embeddingFile, curvature = 2),
@@ -212,11 +206,8 @@ test_that("setCustomEmbeddingModel passes the curvature to Poincare embeddings",
     embedding_class = "PoincareEmbeddings", embedding_file = embeddingFile
   )
   reticulate::py_del_attr(strategy, "curvature")
-  oldSettings <- settings$estimatorSettings
-  oldSettings$initStrategy <- strategy
-  estimator <- createEstimator(list(
-    modelParameters = parameters,
-    estimatorSettings = oldSettings
-  ))
+  oldSettings <- settings
+  oldSettings$settings$estimatorSettings$initStrategy <- strategy
+  estimator <- estimatorFor(oldSettings, mappedFeatureInfo())
   expect_equal(estimator$model$embedding$curvature, 1)
 })

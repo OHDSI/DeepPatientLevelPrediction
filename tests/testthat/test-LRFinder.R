@@ -73,22 +73,22 @@ test_that("LR finder works", {
   modelSettings <- setResNet(
     numLayers = 1, sizeHidden = 16, hiddenFactor = 1,
     residualDropout = 0, hiddenDropout = 0,
-    sizeEmbedding = 16, hyperParamSearch = "random",
-    randomSample = 1,
-    setEstimator(
+    sizeEmbedding = 16, setEstimator(
       epochs = 1,
       learningRate = "auto"
     )
   )
-  results <- fitEstimator(
+  results <- quietly(PatientLevelPrediction::fitPlp(
     simTrainData$Train,
-    modelSettings, 1,
-    withr::local_tempdir()
-  )
-  expect_false(results$trainDetails$finalModelParameters$learnSchedule$LRs == 3e-4)
+    modelSettings,
+    analysisId = 1,
+    analysisPath = withr::local_tempdir()
+  ))
+  # the final model starts from the rate the finder chose, not the default
+  expect_false(isTRUE(all.equal(results$model$base_learning_rate, 3e-4)))
 })
 
-test_that("RealMLP's final fit starts from the learning rate the finder chose", {
+test_that("RealMLP fits with a learning rate the finder chose", {
   modelSettings <- setRealMLP(
     numLayers = 1L, sizeHidden = 8L, sizeEmbedding = 8L,
     estimatorSettings = setEstimator(
@@ -96,11 +96,11 @@ test_that("RealMLP's final fit starts from the learning rate the finder chose", 
       scheduler = NULL, earlyStopping = NULL, metric = "loss"
     )
   )
-  results <- fitEstimator(simTrainData$Train, modelSettings, 1, withr::local_tempdir())
-  learnSchedule <- results$trainDetails$finalModelParameters$learnSchedule
-  # RealMLP's recorded rates follow its schedule, so they differ from the base rate
-  expect_type(learnSchedule$baseLR, "double")
-  expect_false(isTRUE(all.equal(learnSchedule$baseLR, learnSchedule$LRs[[1]])))
+  results <- quietly(PatientLevelPrediction::fitPlp(
+    simTrainData$Train, modelSettings,
+    analysisId = 1, analysisPath = withr::local_tempdir()
+  ))
+  expect_false(isTRUE(all.equal(results$model$base_learning_rate, 2e-3)))
   expect_equal(nrow(results$prediction[results$prediction$evaluationType == "Train", ]),
                nrow(simTrainData$Train$labels))
 })
@@ -145,23 +145,26 @@ test_that("LR finder works with device specified by a function", {
   expect_gte(lr, 1e-6 - tol)
 })
 
-test_that("an automatic learning rate only sees the training folds", {
+test_that("an automatic learning rate only sees the rows the model is fitted on", {
   skip_if_no_python()
   data <- createMockData()
   withr::defer(Andromeda::close(data))
   labels <- createMockLabels()
   settings <- createMockSettings(learningRate = "auto")
-  dataset <- createDataset(data, labels)
-  parameters <- settings$param[[1]]
-  searched <- list()
-  testthat::with_mocked_bindings(
-    doCrossValidationImpl(dataset, labels, parameters, settings),
+  # the rows of the folds a candidate is trained on
+  training <- labels$index != 1
+  dataset <- deepData(createDataset(data, labels))[training]
+  searched <- NULL
+  quietly(testthat::with_mocked_bindings(
+    trainDeepEstimator(dataset, labels[training, ], firstCandidate(settings), settings$settings),
     getLR = function(parameters, dataset, lrSettings = NULL) {
-      searched[[length(searched) + 1]] <<- sort(unlist(dataset$indices))
+      searched <<- sort(unlist(dataset$indices))
       0.01
     }
-  )
-  expect_equal(searched, list(c(2L, 3L, 6L, 7L), c(0L, 1L, 4L, 5L)))
+  ))
+  holdout <- holdoutRows(labels$outcomeCount[training], 0.1, settings$settings$seed)
+  # 0-based rows of the training folds that are not held out
+  expect_equal(searched, which(training)[!holdout] - 1L)
 })
 
 test_that("the learning rate finder clears gradients between trials", {

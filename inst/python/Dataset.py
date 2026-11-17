@@ -162,8 +162,8 @@ class Data(Dataset):
 
     def fingerprint(self, chunk_rows: int = 1024) -> str:
         """
-        A hash of the processed patient data, outcomes and feature mapping, used
-        to detect when a training cache belongs to different data.
+        A hash of the processed patient data, outcomes and feature mapping, so
+        that an interrupted hyperparameter search resumes only on the same data.
 
         The tensors are hashed ``chunk_rows`` patients at a time, so that sorting
         the features adds little memory on large data. The chunk size does not

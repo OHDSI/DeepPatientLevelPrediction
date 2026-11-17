@@ -99,9 +99,32 @@ createMockSettings <- function(learningRate = 0.01, seed = 42, ...) {
     estimatorSettings = setEstimator(
       learningRate = learningRate, batchSize = 4, epochs = 1, device = "cpu",
       seed = seed, ...
-    ),
-    randomSample = 1
+    )
   )
+}
+
+# The hyperparameter candidates of model settings, as PatientLevelPrediction's
+# grid search expands them
+candidates <- function(modelSettings) {
+  if (is.null(names(modelSettings$param))) {
+    return(modelSettings$param)
+  }
+  PatientLevelPrediction::listCartesian(modelSettings$param)
+}
+
+# The first hyperparameter candidate of model settings
+firstCandidate <- function(modelSettings) {
+  param <- modelSettings$param
+  if (is.null(names(param))) {
+    # candidates drawn by the deprecated random search
+    return(param[[1]])
+  }
+  lapply(param, function(values) values[[1]])
+}
+
+# The estimator for the first candidate of model settings
+estimatorFor <- function(modelSettings, featureInfo, candidate = firstCandidate(modelSettings)) {
+  createEstimator(estimatorParameters(candidate, modelSettings$settings, featureInfo))
 }
 
 mappedFeatureInfo <- function(covariateIds = 1:4 + 100, conceptIds = 1:4 + 1000,

@@ -34,7 +34,6 @@ Imports:
     dplyr,
     ParallelLogger (>= 2.0.0),
     PatientLevelPrediction (>= 6.7.0),
-    R6,
     reticulate (>= 1.41),
     rlang (>= 1.0.0),
     withr
