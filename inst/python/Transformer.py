@@ -9,7 +9,11 @@ from torch import nn
 
 from Embeddings import ClassToken, Embedding
 from Dataset import FeatureInfo
-from PositionalEncodings import PositionalEncoding, NoPositionalEncoding
+from PositionalEncodings import (
+    PositionalEncoding,
+    NoPositionalEncoding,
+    create_positional_encoding_module,
+)
 
 
 def reglu(x):
@@ -37,7 +41,8 @@ class Transformer(nn.Module):
         activation: Type[nn.Module] = ReGLU,
         norm_layer: Type[nn.Module] = nn.LayerNorm,
         head_norm: Type[nn.Module] = nn.LayerNorm,
-        pe_module: PositionalEncoding = NoPositionalEncoding(),
+        positional_encoding: Optional[dict] = None,
+        pe_module: Optional[PositionalEncoding] = None,
         model_type="Transformer",
         **kwargs,
     ):
@@ -50,7 +55,19 @@ class Transformer(nn.Module):
         dim_out = int(dim_out)
 
         self.embedding = Embedding(embedding_dim=dim_token, feature_info=feature_info)
-        self.pe_module = pe_module
+        if positional_encoding is not None:
+            self.pe_module = create_positional_encoding_module(
+                {
+                    "feature_info": feature_info,
+                    "dim_token": dim_token,
+                    "num_heads": num_heads,
+                    "positional_encoding": positional_encoding,
+                }
+            )
+        elif pe_module is not None:
+            self.pe_module = pe_module
+        else:
+            self.pe_module = NoPositionalEncoding()
 
         self.class_token = ClassToken(dim_token)
 

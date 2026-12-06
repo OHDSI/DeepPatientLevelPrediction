@@ -87,6 +87,57 @@ class CustomEmbeddings(nn.Module):
         )
         self.register_buffer("vocab_to_regular", vocab_to_regular)
 
+    @classmethod
+    def from_config(
+        cls,
+        num_custom: int,
+        custom_dim: int,
+        embedding_dim: int,
+        feature_info: FeatureInfo,
+        freeze: bool = True,
+    ) -> "CustomEmbeddings":
+        """Allocate a CustomEmbeddings skeleton whose weights and routing buffers
+        will be populated by ``load_state_dict()``."""
+        num_custom = int(num_custom)
+        custom_dim = int(custom_dim)
+        embedding_dim = int(embedding_dim)
+        obj = cls.__new__(cls)
+        nn.Module.__init__(obj)
+        obj.custom_embeddings = nn.Embedding(
+            num_custom + 1, custom_dim, padding_idx=0
+        )
+        obj.custom_embeddings.weight.requires_grad = not bool(freeze)
+        obj.custom_embeddings_trainable = nn.Embedding(
+            num_custom + 1, custom_dim, padding_idx=0
+        )
+        num_regular_embeddings = feature_info.get_vocabulary_size()
+        obj.regular_embeddings = Embedding(embedding_dim, feature_info=feature_info)
+        obj.register_buffer(
+            "custom_indices", torch.zeros(num_custom, dtype=torch.long)
+        )
+        if custom_dim != embedding_dim:
+            obj.linear_transform = nn.Linear(custom_dim, embedding_dim)
+        else:
+            obj.linear_transform = nn.Identity()
+        obj.register_buffer(
+            "vocab_to_custom",
+            torch.zeros(num_regular_embeddings + 1, dtype=torch.long),
+        )
+        obj.register_buffer(
+            "vocab_to_regular",
+            torch.zeros(num_regular_embeddings + 1, dtype=torch.long),
+        )
+        return obj
+
+    def get_config(self) -> dict:
+        return {
+            "class": type(self).__name__,
+            "num_custom": int(self.custom_embeddings.num_embeddings - 1),
+            "custom_dim": int(self.custom_embeddings.embedding_dim),
+            "embedding_dim": int(self.regular_embeddings.embedding_dim),
+            "freeze": not bool(self.custom_embeddings.weight.requires_grad),
+        }
+
     @staticmethod
     def process_custom_embeddings(embeddings: torch.Tensor) -> torch.Tensor:
         return embeddings  # default is identity for Euclidian embeddings
@@ -202,6 +253,43 @@ class PoincareEmbeddings(CustomEmbeddings):
                 "The trainable offsets adapt the embeddings in the tangent space."
             )
         self.curvature = float(curvature)
+
+    @classmethod
+    def from_config(
+        cls,
+        num_custom: int,
+        custom_dim: int,
+        embedding_dim: int,
+        feature_info: FeatureInfo,
+        freeze: bool = True,
+        curvature: float = 1.0,
+    ) -> "PoincareEmbeddings":
+        curvature = float(curvature)
+        if not math.isfinite(curvature) or curvature <= 0:
+            raise ValueError(f"The curvature must be a positive number, not {curvature}")
+        if not freeze:
+            raise ValueError(
+                "PoincareEmbeddings needs frozen embeddings. Training the points "
+                "of the ball with a Euclidean optimizer can move them outside it. "
+                "The trainable offsets adapt the embeddings in the tangent space."
+            )
+        obj = super().from_config(
+            num_custom=num_custom,
+            custom_dim=custom_dim,
+            embedding_dim=embedding_dim,
+            feature_info=feature_info,
+            freeze=freeze,
+        )
+        obj.curvature = curvature
+        return obj
+
+    def get_config(self) -> dict:
+        config = super().get_config()
+        config["curvature"] = float(self.curvature)
+        return config
+
+    def validate_loaded_weights(self) -> None:
+        check_poincare_points(self.custom_embeddings.weight[1:], self.curvature)
 
     def process_custom_embeddings(self, embeddings: torch.Tensor) -> torch.Tensor:
         """

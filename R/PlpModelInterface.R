@@ -193,10 +193,29 @@ estimatorParameters <- function(hyperParameters, settings, featureInfo = NULL) {
     names(hyperParameters)[isEstimatorSetting],
     hyperParameters
   )
+  temporalSettings <- temporalDatasetSettings(settings$temporalSettings)
+  if (!is.null(temporalSettings)) {
+    estimatorSettings$temporalSettings <- temporalSettings
+  }
   list(
     modelParameters = modelParameters,
     estimatorSettings = estimatorSettings
   )
+}
+
+# Dataset-level temporal preprocessing keys persisted alongside the model
+temporalDatasetSettings <- function(temporalSettings) {
+  if (is.null(temporalSettings)) {
+    return(NULL)
+  }
+  keep <- intersect(
+    c("maxSequenceLength", "truncation", "timeTokens"),
+    names(temporalSettings)
+  )
+  if (length(keep) == 0) {
+    return(NULL)
+  }
+  temporalSettings[keep]
 }
 
 # Model parameters that depend on others in the same candidate
@@ -218,6 +237,27 @@ completeModelParameters <- function(modelParameters) {
   modelParameters
 }
 
+# Model files stored inside a saved plpModel's model/ directory: v1 format
+# (metadata.json + weights.pt) or legacy 2.x checkpoint (DeepEstimatorModel.pt).
+modelArtifactFiles <- function(modelDir) {
+  metadata <- file.path(modelDir, "metadata.json")
+  if (file.exists(metadata)) {
+    weights <- file.path(modelDir, "weights.pt")
+    if (!file.exists(weights)) {
+      stop(
+        "Model directory has metadata.json but is missing weights.pt: ",
+        modelDir
+      )
+    }
+    return(c(metadata, weights))
+  }
+  legacy <- file.path(modelDir, "DeepEstimatorModel.pt")
+  if (file.exists(legacy)) {
+    return(legacy)
+  }
+  character(0)
+}
+
 #' Save and Load Deep Learning Models
 #'
 #' The save handler of the package's models for `PatientLevelPrediction`.
@@ -229,20 +269,36 @@ completeModelParameters <- function(modelParameters) {
 #' @keywords internal
 #' @export
 saveLoadDeepEstimator <- function() {
+  knownFiles <- c("metadata.json", "weights.pt", "DeepEstimatorModel.pt")
   list(
     fileName = "model",
     save = function(model, file) {
       dir.create(file, recursive = TRUE, showWarnings = FALSE)
       if (is.character(model)) {
         # a loaded model is the path of its folder
-        file.copy(
-          list.files(model, full.names = TRUE),
-          file,
-          overwrite = TRUE,
-          copy.date = FALSE
-        )
+        src <- normalizePath(model, mustWork = TRUE)
+        dst <- normalizePath(file, mustWork = TRUE)
+        if (!identical(src, dst)) {
+          artifacts <- modelArtifactFiles(src)
+          if (length(artifacts) == 0) {
+            stop("No recognized model files found in ", src)
+          }
+          stale <- file.path(dst, knownFiles)
+          unlink(stale[file.exists(stale)])
+          copied <- file.copy(
+            artifacts,
+            dst,
+            overwrite = TRUE,
+            copy.date = FALSE
+          )
+          if (!all(copied)) {
+            stop("Failed to copy saved model files to ", dst)
+          }
+        }
       } else {
-        model$save(file, "DeepEstimatorModel.pt")
+        stale <- file.path(file, knownFiles)
+        unlink(stale[file.exists(stale)])
+        model$save(file)
       }
       invisible(file)
     },
