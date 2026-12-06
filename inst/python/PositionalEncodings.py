@@ -100,15 +100,13 @@ class PositionalEncoding(nn.Module):
         """
         return None
 
-    def get_attention_module_class(self) -> type:
+    def get_attention_module_class(self) -> type | None:
         """
-        Returns the attention module class that uses this positional encoding.
-        This is used for TUPE and similar methods that require a custom attention module.
-        Standard positional encoding modules will return the default MultiHeadAttention class.
+        Returns a custom attention module class for this positional encoding
+        (such as TUPE or EfficientRPE), or None to use the default
+        MultiHeadAttention in Transformer.
         """
-        from Transformer import MultiHeadAttention
-
-        return MultiHeadAttention
+        return None
 
 
 class NoPositionalEncoding(PositionalEncoding):
@@ -710,10 +708,13 @@ class TUPE(PositionalEncoding):
         self,
         dim_token: int | float,
         max_time_id: int,
-        base_pe_config: dict = {"name": "SinusoidalPE", "dropout": 0.1},
+        base_pe_config: Optional[dict] = None,
         model_parameters: Optional[dict] = None,
     ):
         super().__init__(dim_token, max_time_id)
+
+        if base_pe_config is None:
+            base_pe_config = {"name": "SinusoidalPE", "dropout": 0.1}
 
         if model_parameters is None:
             raise ValueError(
