@@ -89,9 +89,10 @@ test_that("estimator fitting works", {
   expect_true(oldWeights != newWeights)
 
   directory <- withr::local_tempdir()
-  estimator$save(directory, "estimator.pt")
+  estimator$save(directory)
 
-  expect_true(file.exists(file.path(directory, "estimator.pt")))
+  expect_true(file.exists(file.path(directory, "metadata.json")))
+  expect_true(file.exists(file.path(directory, "weights.pt")))
 
   quietly({
     preds <- estimator$predict_proba(simDataset)
