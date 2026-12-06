@@ -6,6 +6,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 from typing import Optional
+from BaseModel import BaseModel
 from Embeddings import Embedding
 
 
@@ -71,11 +72,14 @@ class ScheduledDropout(nn.Module):
         return nn.functional.dropout(x, p=self.p, training=self.training)
 
 
-class RealMLP(nn.Module):
+class RealMLP(BaseModel):
     """
     Minimal RealMLP for binary classification.
     Assumes preprocessing (robust scaling/clipping) is handled upstream.
     """
+
+    supports_output_bias_init = False
+    uses_data_dependent_init = True
 
     # The paper's training settings, which the Estimator applies: per-step
     # schedules, AdamW's betas and eps, and how many batches the data-dependent
