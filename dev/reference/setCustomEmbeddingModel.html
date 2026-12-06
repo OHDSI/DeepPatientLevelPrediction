@@ -121,9 +121,9 @@ curvature was trained, use its final value after softplus.</p></dd>
 <span class="r-in"><span>  modelSettings <span class="op">=</span> <span class="fu"><a href="setTransformer.html">setTransformer</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Clean up this example's file. In real use, keep it for as long as you use</span></span></span>
-<span class="r-in"><span><span class="co"># the model: modelSettings and the saved model store its path, not the</span></span></span>
-<span class="r-in"><span><span class="co"># embedding tensors, and predicting with a saved model reads it again.</span></span></span>
+<span class="r-in"><span><span class="co"># Clean up this example's file. In real use, keep it until training finishes:</span></span></span>
+<span class="r-in"><span><span class="co"># modelSettings stores its path, while the saved model embeds the matched</span></span></span>
+<span class="r-in"><span><span class="co"># weights and needs no external file at prediction time.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">embeddingFilePath</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>

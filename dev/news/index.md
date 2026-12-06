@@ -38,9 +38,19 @@ The epoch was chosen on the fold that also scored the candidate, and the
 final model then replayed that fold’s epochs and learning rates on all
 the training data. The final model is now fitted like the candidates, so
 its predictions change. - Models saved by earlier versions still load
-and predict the same. - Add a `min_epochs` parameter to early stopping,
-so that training runs for at least that many epochs before it can stop
-early
+and predict the same. - Save models in a versioned plain-data format
+(`model/metadata.json` + `model/weights.pt`, loaded with
+`weights_only = TRUE`) and predict through a lightweight prediction-only
+loader without constructing training objects (optimizer, criterion,
+scheduler, or init strategy)
+([\#200](https://github.com/OHDSI/DeepPatientLevelPrediction/issues/200)).
+Saved custom-embedding and fine-tuned models are now self-contained and
+no longer require the original embeddings file or source model directory
+at prediction time; temporal preprocessing settings are stored in
+`metadata.json` and inherited when fine-tuning; and models saved on a
+GPU fall back to CPU with a warning when loaded on a machine without
+that GPU. - Add a `min_epochs` parameter to early stopping, so that
+training runs for at least that many epochs before it can stop early
 ([\#36](https://github.com/OHDSI/DeepPatientLevelPrediction/issues/36)). -
 Start the bias of the output layer at the log-odds of the outcome rate
 in the training data, controlled by `initOutputBias` in
