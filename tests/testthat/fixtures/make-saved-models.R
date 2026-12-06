@@ -18,7 +18,12 @@ sys.source("tests/testthat/helper-fixtures.R", envir = environment())
 
 version <- as.character(utils::packageVersion("DeepPatientLevelPrediction"))
 root <- file.path("tests/testthat/fixtures", paste0("saved-models-", version))
-unlink(root, recursive = TRUE)
+if (dir.exists(root)) {
+  stop(
+    "Fixture directory already exists: ", root,
+    ". Do not overwrite existing release fixtures; bump the version or choose a new directory."
+  )
+}
 dir.create(root, recursive = TRUE)
 
 plpData <- simulatedPlpData(n = 200)
@@ -31,8 +36,8 @@ trainData <- PatientLevelPrediction::splitData(
   PatientLevelPrediction::createDefaultSplitSetting(splitSeed = 42, nfold = 2)
 )
 realMlp <- setRealMLP(numLayers = 1, sizeHidden = 8, dropout = 0, sizeEmbedding = 8)
-realMlp$estimatorSettings$epochs <- 1L
-realMlp$estimatorSettings$batchSize <- 64L
+realMlp$settings$estimatorSettings$epochs <- 1L
+realMlp$settings$estimatorSettings$batchSize <- 64L
 models <- list(
   ResNet = setResNet(
     numLayers = 1, sizeHidden = 8, hiddenFactor = 1, residualDropout = 0,
@@ -60,8 +65,6 @@ for (name in names(models)) {
   predictions <- PatientLevelPrediction::predictPlp(fitted, plpData, population)
   utils::write.csv(predictions[, c("rowId", "value")], file.path(modelPath, "predictions.csv"), row.names = FALSE)
   # .Rbuildignore leaves out *.pt files, so store the weights under another name
-  file.rename(
-    file.path(modelPath, "model", "DeepEstimatorModel.pt"),
-    file.path(modelPath, "model", "DeepEstimatorModel.pt.bin")
-  )
+  ptFiles <- list.files(file.path(modelPath, "model"), pattern = "\\.pt$", full.names = TRUE)
+  file.rename(ptFiles, paste0(ptFiles, ".bin"))
 }

@@ -1,0 +1,67 @@
+{
+  "analysisId": "TemporalTransformer",
+  "analysisSource": "",
+  "developmentDatabase": "CDM_NAME",
+  "developmentDatabaseSchema": "CDM_SCHEMA",
+  "attrition": {
+    "outcomeId": [3, 3, 3, 3],
+    "description": ["Simulated data", "Initial plpData cohort or population", "No prior outcome", "Removing non-outcome subjects with insufficient time at risk (if any)"],
+    "targetCount": [200, 200, 200, 199],
+    "uniquePeople": [200, 200, 200, 199],
+    "outcomes": [99, 99, 99, 99],
+    "attr_class": "data.frame",
+    "attr_row.names": [1, 2, 3, 4]
+  },
+  "trainingTime": "4.5154983997345 secs",
+  "trainingDate": "2026-12-06",
+  "modelName": "Transformer",
+  "finalModelParameters": {
+    "numBlocks": 1,
+    "dimToken": 8,
+    "dimOut": 1,
+    "numHeads": 2,
+    "attDropout": 0,
+    "ffnDropout": 0,
+    "dimHidden": 16,
+    "positionalEncoding": {
+      "name": "TemporalPE"
+    }
+  },
+  "hyperParamSearch": [
+    {
+      "metric": "AUC",
+      "param": {
+        "numBlocks": 1,
+        "dimToken": 8,
+        "dimOut": 1,
+        "numHeads": 2,
+        "attDropout": 0,
+        "ffnDropout": 0,
+        "dimHidden": 16,
+        "positionalEncoding": {
+          "name": "TemporalPE"
+        }
+      },
+      "cvPerformance": 0.4242,
+      "cvPerformancePerFold": [0.4269, 0.4215],
+      "error": null,
+      "hyperSummary": {
+        "metric": ["AUC", "AUC", "AUC"],
+        "fold": ["CV", "Fold1", "Fold2"],
+        "value": [0.4242, 0.4269, 0.4215],
+        "numBlocks": [1, 1, 1],
+        "dimToken": [8, 8, 8],
+        "dimOut": [1, 1, 1],
+        "numHeads": [2, 2, 2],
+        "attDropout": [0, 0, 0],
+        "ffnDropout": [0, 0, 0],
+        "dimHidden": [16, 16, 16],
+        "name": ["TemporalPE", "TemporalPE", "TemporalPE"],
+        "attr_class": "data.frame",
+        "attr_row.names": [1, 2, 3]
+      },
+      "foldIds": [1, 2],
+      "seconds": [1.3587, 0.0374]
+    }
+  ]
+}
