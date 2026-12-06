@@ -70,12 +70,20 @@ test_that("a fine-tuned model is fitted and saved", {
   saved <- PatientLevelPrediction::savePlpModel(
     fineTunerResults, file.path(fineTunerPath, "plpModel")
   )
-  fineTunedModel <- torch$load(file.path(saved, "model", "DeepEstimatorModel.pt"),
-                               weights_only = FALSE)
-  expect_equal(fineTunedModel$estimator_settings$finetune_model_path, 
-               normalizePath(file.path(simFitEstimatorPath, "plpModel", "model",
-                         "DeepEstimatorModel.pt")))
-  expect_equal(fineTunedModel$estimator_settings$init_strategy, list(name = "finetune"))
-  expect_equal(fineTunedModel$model_parameters$model_type,
-               simFitEstimatorResults$modelDesign$modelSettings$settings$modelClass)
+  expect_true(file.exists(file.path(saved, "model", "metadata.json")))
+  expect_true(file.exists(file.path(saved, "model", "weights.pt")))
+  expect_false(file.exists(file.path(saved, "model", "DeepEstimatorModel.pt")))
+  metadata <- jsonlite::fromJSON(
+    file.path(saved, "model", "metadata.json"),
+    simplifyVector = FALSE
+  )
+  expect_equal(metadata$format_version, 1L)
+  expect_equal(
+    metadata$model_class,
+    simFitEstimatorResults$modelDesign$modelSettings$settings$modelClass
+  )
+  expect_equal(metadata$model_kwargs$size_hidden, 16)
+  expect_false(grepl(simFitEstimatorPath, paste(readLines(file.path(saved, "model", "metadata.json")), collapse = "\n"), fixed = TRUE))
+  weights <- torch$load(file.path(saved, "model", "weights.pt"), weights_only = TRUE)
+  expect_true("head.weight" %in% names(weights))
 })

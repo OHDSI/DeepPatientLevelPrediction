@@ -37,9 +37,9 @@ expectPoincareEmbeddingsKept <- function(modelSettings) {
   saved <- PatientLevelPrediction::savePlpModel(
     results, file.path(withr::local_tempdir(), "plpModel")
   )
-  model <- torch$load(file.path(saved, "model", "DeepEstimatorModel.pt"), weights_only = FALSE)
+  stateDict <- torch$load(file.path(saved, "model", "weights.pt"), weights_only = TRUE)
 
-  customModelEmbeddings <- model$model_state_dict$embedding.custom_embeddings.weight
+  customModelEmbeddings <- stateDict$embedding.custom_embeddings.weight
   conceptsInData <- results$covariateImportance %>%
     dplyr::filter(.data$analysisId == 102) %>%
     dplyr::pull("conceptId")

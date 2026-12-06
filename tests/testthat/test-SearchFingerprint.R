@@ -78,6 +78,23 @@ test_that("files read during training are identified by their contents", {
   writeLines("embeddings 2", embeddingFile)
   expect_false(identical(describeInputFiles(settings)[2], first[2]))
   expect_length(describeInputFiles(list()), 0)
+
+  # v1 saved-model directory: hashes both metadata.json and weights.pt
+  v1Dir <- withr::local_tempdir()
+  writeLines('{"format_version": 1}', file.path(v1Dir, "metadata.json"))
+  writeLines("weights v1", file.path(v1Dir, "weights.pt"))
+  v1Settings <- list(finetuneModelPath = v1Dir)
+  v1First <- describeInputFiles(v1Settings)
+  expect_length(v1First, 2)
+
+  writeLines('{"format_version": 1, "changed": true}', file.path(v1Dir, "metadata.json"))
+  v1MetaChanged <- describeInputFiles(v1Settings)
+  expect_false(identical(v1MetaChanged[1], v1First[1]))
+  expect_identical(v1MetaChanged[2], v1First[2])
+
+  writeLines("weights v2", file.path(v1Dir, "weights.pt"))
+  v1WeightsChanged <- describeInputFiles(v1Settings)
+  expect_false(identical(v1WeightsChanged[2], v1First[2]))
 })
 
 test_that("an interrupted search without a seed resumes where it stopped", {

@@ -73,45 +73,122 @@ delayedAssign("roundTrips", local({
 test_that("each model predicts the same after saving and loading", {
   skip_if_no_python()
   for (name in names(roundTrips)) {
-    expectSamePredictions(roundTrips[[name]])
+    rt <- roundTrips[[name]]
+    expectSamePredictions(rt)
+    modelDir <- file.path(rt$modelPath, "model")
+    expect_true(file.exists(file.path(modelDir, "metadata.json")))
+    expect_true(file.exists(file.path(modelDir, "weights.pt")))
+    expect_false(file.exists(file.path(modelDir, "DeepEstimatorModel.pt")))
+    meta <- jsonlite::fromJSON(file.path(modelDir, "metadata.json"), simplifyVector = FALSE)
+    expect_equal(meta$format_version, 1L)
+    expect_equal(meta$model_class, name)
+    weights <- torch$load(file.path(modelDir, "weights.pt"), weights_only = TRUE)
+    expect_true(length(weights) > 0)
   }
 })
 
-test_that("custom embedding models predict the same after saving and loading", {
+test_that("custom embedding models predict without the original embeddings file", {
   skip_if_no_python()
-  # condition concepts get a vector from the embeddings file, which must still
-  # exist when the loaded model predicts
   conceptIds <- simPlpData$covariateData$covariateRef %>%
     dplyr::filter(.data$analysisId == 102) %>%
     dplyr::pull("conceptId") %>%
     unique()
-  embeddingFile <- withr::local_tempfile(fileext = ".pt")
+  embeddingFile <- tempfile(fileext = ".pt")
   torch$manual_seed(42L)
+  rawVec <- torch$randn(length(conceptIds), 4L)
+  norms <- rawVec$norm(dim = -1L, keepdim = TRUE)$clamp(min = 1e-6)
+  poincareVec <- rawVec / norms * 0.3
   torch$save(list(
     concept_ids = torch$tensor(as.array(as.integer(conceptIds)), dtype = torch$long),
-    embeddings = torch$randn(length(conceptIds), 4L)
+    embeddings = poincareVec
   ), embeddingFile)
-  customEmbedding <- setCustomEmbeddingModel(
-    embeddingFilePath = embeddingFile,
-    modelSettings = quickMlp()
-  )
-  fitted <- roundTrip(customEmbedding, "CustomEmbedding")
-  expectSamePredictions(fitted)
 
-  # fine-tuning builds the network with its custom embeddings again (#198)
-  fineTuned <- setFinetuner(modelPath = fitted$modelPath, estimatorSettings = quickEstimator())
-  expectSamePredictions(roundTrip(fineTuned, "FinetunedCustomEmbedding"))
+  for (embClass in c("CustomEmbeddings", "PoincareEmbeddings")) {
+    args <- list(
+      embeddingFilePath = embeddingFile,
+      modelSettings = quickMlp(),
+      embeddingsClass = embClass
+    )
+    if (embClass == "PoincareEmbeddings") {
+      args$curvature <- 2.0
+    }
+    customSettings <- do.call(setCustomEmbeddingModel, args)
+    dirPath <- withr::local_tempdir()
+    fitted <- quietly(PatientLevelPrediction::fitPlp(
+      trainData = simTrainData$Train,
+      modelSettings = customSettings,
+      analysisId = embClass,
+      analysisPath = dirPath
+    ))
+    modelPath <- file.path(dirPath, "savedModel")
+    PatientLevelPrediction::savePlpModel(fitted, modelPath)
+
+    # Also test fine-tuning from the custom-embedding model
+    ftSettings <- setFinetuner(modelPath = modelPath, estimatorSettings = quickEstimator())
+    ftDir <- withr::local_tempdir()
+    ftFitted <- quietly(PatientLevelPrediction::fitPlp(
+      trainData = simTrainData$Train,
+      modelSettings = ftSettings,
+      analysisId = paste0("Finetuned", embClass),
+      analysisPath = ftDir
+    ))
+    ftModelPath <- file.path(ftDir, "savedFinetuned")
+    PatientLevelPrediction::savePlpModel(ftFitted, ftModelPath)
+
+    if (embClass == "PoincareEmbeddings") {
+      # Delete both the embeddings file AND the source model before loading & predicting
+      unlink(embeddingFile)
+      unlink(modelPath, recursive = TRUE)
+    }
+
+    if (dir.exists(modelPath)) {
+      loaded <- PatientLevelPrediction::loadPlpModel(modelPath)
+      expectSamePredictions(list(
+        fitted = fitted,
+        predicted = quietly(PatientLevelPrediction::predictPlp(loaded, simPlpData, simPopulation))
+      ))
+    }
+
+    ftLoaded <- PatientLevelPrediction::loadPlpModel(ftModelPath)
+    expectSamePredictions(list(
+      fitted = ftFitted,
+      predicted = quietly(PatientLevelPrediction::predictPlp(ftLoaded, simPlpData, simPopulation))
+    ))
+    metaText <- paste(readLines(file.path(ftModelPath, "model", "metadata.json")), collapse = "\n")
+    expect_false(grepl(embeddingFile, metaText, fixed = TRUE))
+    expect_false(grepl(modelPath, metaText, fixed = TRUE))
+  }
 })
 
-test_that("fine-tuned models predict the same after saving and loading", {
+test_that("fine-tuned models predict without the source model directory", {
   skip_if_no_python()
   # RealMLP had no reset_head() for the new output layer (#198)
   for (name in c("MultiLayerPerceptron", "RealMLP")) {
+    srcCopy <- file.path(withr::local_tempdir(), "sourceModel")
+    dir.create(srcCopy, recursive = TRUE)
+    file.copy(list.files(roundTrips[[name]]$modelPath, full.names = TRUE), srcCopy, recursive = TRUE)
+
     fineTuned <- setFinetuner(
-      modelPath = roundTrips[[name]]$modelPath,
+      modelPath = srcCopy,
       estimatorSettings = quickEstimator()
     )
-    expectSamePredictions(roundTrip(fineTuned, paste0("Finetuned", name)))
+    ftDir <- withr::local_tempdir()
+    fitted <- quietly(PatientLevelPrediction::fitPlp(
+      trainData = simTrainData$Train,
+      modelSettings = fineTuned,
+      analysisId = paste0("Finetuned", name),
+      analysisPath = ftDir
+    ))
+    ftPath <- file.path(ftDir, "savedModel")
+    PatientLevelPrediction::savePlpModel(fitted, ftPath)
+
+    # Delete the source model before loading and predicting
+    unlink(srcCopy, recursive = TRUE)
+    loaded <- PatientLevelPrediction::loadPlpModel(ftPath)
+    expectSamePredictions(list(
+      fitted = fitted,
+      predicted = quietly(PatientLevelPrediction::predictPlp(loaded, simPlpData, simPopulation))
+    ))
   }
 })
 
@@ -137,18 +214,312 @@ delayedAssign("simTemporal", local({
   )
 }))
 
-test_that("temporal models predict the same after saving and loading", {
+test_that("temporal models and temporal fine-tuners preserve preprocessing on save and load", {
   skip_if_no_python()
   temporalTransformer <- setTransformer(
     numBlocks = 1, dimToken = 8, dimOut = 1, numHeads = 2, attDropout = 0,
     ffnDropout = 0, dimHidden = 16, temporal = TRUE,
-    temporalSettings = list(maxSequenceLength = 16, truncation = "tail", timeTokens = TRUE),
+    temporalSettings = list(
+      maxSequenceLength = 16,
+      truncation = "tail",
+      timeTokens = TRUE,
+      positionalEncoding = list(name = "TemporalPE")
+    ),
     estimatorSettings = quickEstimator()
   )
-  expectSamePredictions(roundTrip(
+  rt <- roundTrip(
     temporalTransformer, "TemporalTransformer",
     trainData = simTemporal$trainData$Train,
     plpData = simTemporal$plpData,
     population = simTemporal$population
+  )
+  expectSamePredictions(rt)
+
+  meta <- jsonlite::fromJSON(
+    file.path(rt$modelPath, "model", "metadata.json"),
+    simplifyVector = FALSE
+  )
+  expect_equal(meta$temporal_settings$max_sequence_length, 16L)
+  expect_equal(meta$temporal_settings$truncation, "tail")
+  expect_true(isTRUE(meta$temporal_settings$time_tokens))
+
+  # Fine-tuning a temporal model inherits temporal settings and predicts without source
+  srcCopy <- file.path(withr::local_tempdir(), "srcTemporal")
+  dir.create(srcCopy, recursive = TRUE)
+  file.copy(list.files(rt$modelPath, full.names = TRUE), srcCopy, recursive = TRUE)
+
+  ftSettings <- setFinetuner(modelPath = srcCopy, estimatorSettings = quickEstimator())
+  expect_equal(ftSettings$settings$temporalSettings$maxSequenceLength, 16L)
+  expect_true(isTRUE(ftSettings$settings$temporalSettings$timeTokens))
+
+  ftDir <- withr::local_tempdir()
+  ftFitted <- quietly(PatientLevelPrediction::fitPlp(
+    trainData = simTemporal$trainData$Train,
+    modelSettings = ftSettings,
+    analysisId = "FinetunedTemporal",
+    analysisPath = ftDir
   ))
+  ftPath <- file.path(ftDir, "savedTemporalFt")
+  PatientLevelPrediction::savePlpModel(ftFitted, ftPath)
+  unlink(srcCopy, recursive = TRUE)
+
+  ftLoaded <- PatientLevelPrediction::loadPlpModel(ftPath)
+  expectSamePredictions(list(
+    fitted = ftFitted,
+    predicted = quietly(PatientLevelPrediction::predictPlp(
+      ftLoaded, simTemporal$plpData, simTemporal$population
+    ))
+  ))
+})
+
+test_that("re-saving loaded models cleans stale artifacts and handles same src/dst", {
+  skip_if_no_python()
+  handler <- saveLoadDeepEstimator()
+  v1Dir <- file.path(roundTrips$ResNet$modelPath, "model")
+  dstDir <- file.path(withr::local_tempdir(), "model")
+  dir.create(dstDir, recursive = TRUE)
+  writeLines("stale legacy", file.path(dstDir, "DeepEstimatorModel.pt"))
+
+  handler$save(v1Dir, dstDir)
+  expect_true(file.exists(file.path(dstDir, "metadata.json")))
+  expect_true(file.exists(file.path(dstDir, "weights.pt")))
+  expect_false(file.exists(file.path(dstDir, "DeepEstimatorModel.pt")))
+
+  # Copying a legacy model over a directory that had v1 files removes v1 files
+  legacySrc <- file.path(withr::local_tempdir(), "legacy")
+  dir.create(legacySrc, recursive = TRUE)
+  writeLines("legacy bytes", file.path(legacySrc, "DeepEstimatorModel.pt"))
+  handler$save(legacySrc, dstDir)
+  expect_true(file.exists(file.path(dstDir, "DeepEstimatorModel.pt")))
+  expect_false(file.exists(file.path(dstDir, "metadata.json")))
+  expect_false(file.exists(file.path(dstDir, "weights.pt")))
+
+  # Re-saving to the same directory is a safe no-op
+  handler$save(dstDir, dstDir)
+  expect_true(file.exists(file.path(dstDir, "DeepEstimatorModel.pt")))
+})
+
+test_that("Predictor rejects corrupt v1 metadata, bad model names, and bad Poincare weights", {
+  skip_if_no_python()
+  predictorMod <- importModule("Predictor")
+
+  # Malformed metadata.json fails even if DeepEstimatorModel.pt exists alongside it
+  badDir <- withr::local_tempdir()
+  writeLines("{not valid json", file.path(badDir, "metadata.json"))
+  writeLines("unused", file.path(badDir, "DeepEstimatorModel.pt"))
+  expect_error(predictorMod$Predictor$load(badDir), "Failed to read")
+
+  # Unsupported format_version fails
+  verDir <- withr::local_tempdir()
+  writeLines('{"format_version": 99}', file.path(verDir, "metadata.json"))
+  expect_error(predictorMod$Predictor$load(verDir), "Unsupported saved-model format_version")
+
+  # Missing weights.pt fails
+  missingWeightsDir <- withr::local_tempdir()
+  writeLines(
+    '{"format_version": 1, "model_class": "ResNet", "model_kwargs": {}, "feature_info": null}',
+    file.path(missingWeightsDir, "metadata.json")
+  )
+  expect_error(predictorMod$Predictor$load(missingWeightsDir), "missing weights.pt")
+  expect_error(modelArtifactFiles(missingWeightsDir), "missing weights.pt")
+
+  # Model class lookup rejects path traversal and non-module names
+  expect_error(predictorMod$resolve_model_class("../Estimator"), "Invalid model class")
+  expect_error(predictorMod$resolve_model_class("NoSuchModel"), "Unknown model class")
+  expect_error(predictorMod$resolve_model_class("Estimator"), "does not define an nn.Module")
+
+  # Post-load Poincare validation rejects coordinates outside the ball
+  conceptIds <- simPlpData$covariateData$covariateRef %>%
+    dplyr::filter(.data$analysisId == 102) %>%
+    dplyr::pull("conceptId") %>%
+    unique()
+  embFile <- withr::local_tempfile(fileext = ".pt")
+  torch$save(list(
+    concept_ids = torch$tensor(as.array(as.integer(conceptIds[1:2])), dtype = torch$long),
+    embeddings = torch$full(c(2L, 4L), 0.1)
+  ), embFile)
+  settings <- setCustomEmbeddingModel(
+    embeddingFilePath = embFile,
+    modelSettings = quickMlp(),
+    embeddingsClass = "PoincareEmbeddings",
+    curvature = 1.0
+  )
+  est <- estimatorFor(settings, simDataset$get_feature_info())
+  corruptDir <- withr::local_tempdir()
+  est$save(corruptDir)
+  sd <- torch$load(file.path(corruptDir, "weights.pt"), weights_only = TRUE)
+  sd$embedding.custom_embeddings.weight[1, ] <- 2.0
+  torch$save(sd, file.path(corruptDir, "weights.pt"))
+  expect_error(predictorMod$Predictor$load(corruptDir), "not inside the Poincare ball")
+})
+
+test_that("Predictor handles unavailable device fallback, compiled legacy keys, legacy finetuning, and empty/1-row datasets", {
+  skip_if_no_python()
+  predictorMod <- importModule("Predictor")
+  v1ModelDir <- file.path(roundTrips$ResNet$modelPath, "model")
+
+  # Unavailable CUDA device index falls back to CPU with a warning
+  pyQuote <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE))
+  res <- reticulate::py_run_string(sprintf("
+import warnings
+from Predictor import Predictor
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter('always')
+    pred = Predictor.load(%s, device='cuda:99')
+device_str = str(pred.device)
+warning_msgs = [str(w.message) for w in caught]
+", pyQuote(v1ModelDir)))
+  expect_equal(res$device_str, "cpu")
+  expect_true(any(grepl("falling back to 'cpu'", res$warning_msgs, fixed = TRUE)))
+
+  # Empty dataset and single-row dataset
+  pred <- predictorMod$Predictor$load(v1ModelDir, device = "cpu")
+  emptySubset <- torch$utils$data$Subset(simDataset, list())
+  expect_length(as.numeric(pred$predict_proba(emptySubset)), 0)
+  oneSubset <- torch$utils$data$Subset(simDataset, list(0L))
+  oneProb <- as.numeric(pred$predict_proba(oneSubset))
+  expect_length(oneProb, 1)
+  expect_true(is.finite(oneProb) && oneProb >= 0 && oneProb <= 1)
+
+  # Legacy checkpoint with _orig_mod. prefix and legacy fine-tuned checkpoint
+  legacyFixture <- test_path(
+    "fixtures", "saved-models-2.4.0.9999", "ResNet", "model", "DeepEstimatorModel.pt.bin"
+  )
+  legacyDir <- withr::local_tempdir()
+  srcLegacy <- file.path(legacyDir, "source.pt")
+  file.copy(legacyFixture, srcLegacy)
+
+  # Add _orig_mod. prefix to a copy and verify identical predictions
+  compiledLegacy <- file.path(legacyDir, "compiled.pt")
+  reticulate::py_run_string(sprintf("
+import torch
+ckpt = torch.load(%s, map_location='cpu', weights_only=False)
+ckpt['model_state_dict'] = {'_orig_mod.' + k: v for k, v in ckpt['model_state_dict'].items()}
+torch.save(ckpt, %s)
+", pyQuote(srcLegacy), pyQuote(compiledLegacy)))
+
+  # Synthetic legacy fine-tuned checkpoint pointing at source.pt (with modified head weights)
+  ftLegacy <- file.path(legacyDir, "finetuned.pt")
+  reticulate::py_run_string(sprintf("
+import torch
+ckpt = torch.load(%s, map_location='cpu', weights_only=False)
+sd = dict(ckpt['model_state_dict'])
+sd['head.bias'] = sd['head.bias'] + 0.5
+ft_ckpt = {
+    'model_state_dict': sd,
+    'model_parameters': {'model_path': %s, 'model_type': 'ResNet', 'feature_info': ckpt['model_parameters']['feature_info']},
+    'estimator_settings': {'init_strategy': {'name': 'finetune'}, 'finetune_model_path': %s, 'device': 'cpu', 'batch_size': 64},
+    'epoch': 1,
+}
+torch.save(ft_ckpt, %s)
+", pyQuote(srcLegacy), pyQuote(legacyDir), pyQuote(srcLegacy), pyQuote(ftLegacy)))
+
+  fixtureData <- PatientLevelPrediction::loadPlpData(
+    test_path("fixtures", "saved-models-2.4.0.9999", "plpData")
+  )
+  fixturePop <- PatientLevelPrediction::createStudyPopulation(
+    fixtureData, outcomeId = 3, populationSettings = simulatedPopulationSettings()
+  )
+  baseModel <- PatientLevelPrediction::loadPlpModel(
+    test_path("fixtures", "saved-models-2.4.0.9999", "ResNet")
+  )
+  mapped <- PatientLevelPrediction::MapIds(
+    fixtureData$covariateData,
+    cohort = fixturePop,
+    mapping = baseModel$covariateImportance[, c("columnId", "covariateId")]
+  )
+  ds <- createDataset(mapped, plpModel = baseModel, numRows = nrow(fixturePop))
+
+  pBase <- as.numeric(predictorMod$Predictor$load(srcLegacy, device = "cpu")$predict_proba(ds))
+  pComp <- as.numeric(predictorMod$Predictor$load(compiledLegacy, device = "cpu")$predict_proba(ds))
+  pFt <- as.numeric(predictorMod$Predictor$load(ftLegacy, device = "cpu")$predict_proba(ds))
+  expect_equal(pComp, pBase, tolerance = 1e-6)
+  expect_false(isTRUE(all.equal(pFt, pBase, tolerance = 1e-3)))
+})
+
+test_that("all 12 positional encodings and RealMLP variants round-trip through v1 format", {
+  skip_if_no_python()
+  predictorMod <- importModule("Predictor")
+
+  # All 12 positional encodings with temporal dataset
+  tMapped <- PatientLevelPrediction::MapIds(
+    simTemporal$trainData$Train$covariateData,
+    cohort = simTemporal$trainData$Train$labels
+  )
+  tDataset <- createDataset(
+    tMapped,
+    labels = simTemporal$trainData$Train$labels,
+    temporalSettings = list(maxSequenceLength = 16L, truncation = "tail", timeTokens = TRUE)
+  )
+  tSmall <- torch$utils$data$Subset(tDataset, as.list(0:7))
+  tInfo <- tDataset$get_feature_info()
+
+  peConfigs <- list(
+    list(name = "NoPositionalEncoding"),
+    list(name = "SinusoidalPE"),
+    list(name = "LearnablePE"),
+    list(name = "TapePE", base = 1000L),
+    list(name = "RotaryPE"),
+    list(name = "RelativePE"),
+    list(name = "EfficientRPE"),
+    list(name = "TemporalPE", learnable_sigma = TRUE),
+    list(name = "StochasticConvPE"),
+    list(name = "HybridRoPEConvPE"),
+    list(name = "TUPE", base_pe_config = list(name = "SinusoidalPE", dropout = 0.0)),
+    list(name = "ALiBiPE")
+  )
+  for (pe in peConfigs) {
+    settings <- setTransformer(
+      numBlocks = 1, dimToken = 8, dimOut = 1, numHeads = 2,
+      attDropout = 0, ffnDropout = 0, dimHidden = 16, temporal = TRUE,
+      temporalSettings = list(
+        maxSequenceLength = 16, truncation = "tail", timeTokens = TRUE,
+        positionalEncoding = pe
+      ),
+      estimatorSettings = quickEstimator()
+    )
+    est <- estimatorFor(settings, tInfo)
+    saveDir <- withr::local_tempdir()
+    est$save(saveDir)
+    loaded <- predictorMod$Predictor$load(saveDir, device = "cpu")
+    expect_equal(
+      as.numeric(loaded$predict_proba(tSmall)),
+      as.numeric(est$predict_proba(tSmall)),
+      tolerance = 1e-6,
+      label = pe$name
+    )
+  }
+
+  # RealMLP non-paper mode + numeric embedding modes + vector feature scaling
+  realMlpVariants <- list(
+    list(paperMode = FALSE, tokenAggregation = "mean", featureScaleMode = "scalar", numericEmbeddingMode = "scale"),
+    list(paperMode = FALSE, tokenAggregation = "sum_len_norm", featureScaleMode = "vector", numericEmbeddingMode = "pl"),
+    list(paperMode = TRUE, tokenAggregation = "sum", featureScaleMode = "vector", numericEmbeddingMode = "pbld")
+  )
+  smallSub <- torch$utils$data$Subset(simDataset, as.list(0:7))
+  info <- simDataset$get_feature_info()
+  realMlpEst <- setEstimator(
+    learningRate = 1e-3, batchSize = 64, epochs = 1, seed = 42,
+    device = "cpu", scheduler = NULL
+  )
+  for (v in realMlpVariants) {
+    settings <- setRealMLP(
+      numLayers = 1, sizeHidden = 8, dropout = 0, sizeEmbedding = 8,
+      paperMode = v$paperMode,
+      tokenAggregation = v$tokenAggregation,
+      featureScaleMode = v$featureScaleMode,
+      numericEmbeddingMode = v$numericEmbeddingMode,
+      estimatorSettings = realMlpEst
+    )
+    est <- estimatorFor(settings, info)
+    saveDir <- withr::local_tempdir()
+    est$save(saveDir)
+    loaded <- predictorMod$Predictor$load(saveDir, device = "cpu")
+    expect_equal(
+      as.numeric(loaded$predict_proba(smallSub)),
+      as.numeric(est$predict_proba(smallSub)),
+      tolerance = 1e-6,
+      label = paste(v$paperMode, v$numericEmbeddingMode, v$featureScaleMode)
+    )
+  }
 })
