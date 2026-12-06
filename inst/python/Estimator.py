@@ -2,17 +2,20 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import copy
-import math
-import time
+from dataclasses import dataclass, fields
 import inspect
+import math
 import os
 import random
+import time
+from typing import Any
 import warnings
 
 import torch
 from torch.utils.data import DataLoader, BatchSampler, RandomSampler, SequentialSampler
 from tqdm import tqdm
 
+from BaseModel import BaseModel
 from InitStrategy import create_init_strategy
 from Predictor import batch_to_device, predict_proba as run_predict_proba, save_model
 from schedules import get_schedule
@@ -21,71 +24,114 @@ try:
 except ImportError:
     np = None
 
+
+@dataclass
+class EstimatorConfig:
+    """Validated training settings for ``Estimator``."""
+
+    device: Any = "cpu"
+    optimizer: Any = torch.optim.AdamW
+    criterion: Any = torch.nn.BCEWithLogitsLoss
+    learning_rate: float | str = 3e-4
+    weight_decay: float = 1e-5
+    batch_size: int = 1024
+    epochs: int = 5
+    scheduler: dict | None = None
+    early_stopping: dict | None = None
+    compile: bool = False
+    find_lr: bool = False
+    metric: Any = None
+    accumulation_steps: int | None = None
+    seed: int = 0
+    init_output_bias: bool = False
+    grad_clip_norm: float | None = None
+    deterministic: bool = False
+    holdout_fraction: float = 0.1
+    init_strategy: Any = None
+    finetune_model_path: str | None = None
+    temporal_settings: dict | None = None
+
+    @classmethod
+    def from_dict(cls, raw: dict) -> "EstimatorConfig":
+        data = dict(raw)
+        # Accept legacy key produced by the old camelCase regex
+        if "find_l_r" in data:
+            legacy_find_lr = data.pop("find_l_r")
+            data.setdefault("find_lr", legacy_find_lr)
+        # R's setEstimator() attaches paramsToTune for hyperparameter expansion
+        data.pop("params_to_tune", None)
+
+        known = {f.name for f in fields(cls)}
+        unknown = sorted(set(data) - known)
+        if unknown:
+            raise ValueError(
+                f"Unknown estimator setting(s): {', '.join(unknown)}"
+            )
+
+        cfg = cls(**data)
+        cfg.seed = 0 if cfg.seed is None else int(cfg.seed)
+        cfg.device = cfg.device() if callable(cfg.device) else cfg.device
+        cfg.deterministic = bool(cfg.deterministic)
+        cfg.epochs = int(cfg.epochs)
+        cfg.find_lr = bool(cfg.find_lr)
+        cfg.learning_rate = 3e-4 if cfg.find_lr else float(cfg.learning_rate)
+        cfg.weight_decay = float(cfg.weight_decay)
+        cfg.batch_size = int(cfg.batch_size)
+        cfg.init_output_bias = bool(cfg.init_output_bias)
+        cfg.compile = bool(cfg.compile)
+        cfg.grad_clip_norm = (
+            None if cfg.grad_clip_norm is None else float(cfg.grad_clip_norm)
+        )
+        if callable(cfg.accumulation_steps):
+            cfg.accumulation_steps = cfg.accumulation_steps()
+        if cfg.accumulation_steps:
+            cfg.accumulation_steps = int(cfg.accumulation_steps)
+        else:
+            cfg.accumulation_steps = 1
+        return cfg
+
+
 class Estimator:
     """
     A class that wraps around pytorch models.
     """
 
     def __init__(self, model, parameters):
-        raw_seed = parameters["estimator_settings"].get("seed", 0)
-        if raw_seed is None:
-            raw_seed = 0
-        self.seed = int(raw_seed)
-        if callable(parameters["estimator_settings"]["device"]):
-            self.device = parameters["estimator_settings"]["device"]()
-        else:
-            self.device = parameters["estimator_settings"]["device"]
+        cfg = EstimatorConfig.from_dict(parameters["estimator_settings"])
+        self.config = cfg
+        self.seed = cfg.seed
+        self.device = cfg.device
         torch.manual_seed(seed=self.seed)
         random.seed(self.seed)
         if np is not None:
             np.random.seed(self.seed)
 
-        self.deterministic = bool(parameters["estimator_settings"].get("deterministic", False))
+        self.deterministic = cfg.deterministic
         self._configure_determinism()
 
-        init_strategy = create_init_strategy(parameters["estimator_settings"].get("init_strategy"))
+        init_strategy = create_init_strategy(cfg.init_strategy)
         self.model = init_strategy.initialize(model, parameters)
         self.model_spec = getattr(init_strategy, "resolved_spec", None)
 
         self.model_parameters = parameters["model_parameters"]
         self.estimator_settings = parameters["estimator_settings"]
 
-        self.epochs = int(parameters["estimator_settings"].get("epochs", 5))
-        if parameters["estimator_settings"]["find_l_r"]:
-            self.learning_rate = 3e-4
-        else:
-            self.learning_rate = parameters["estimator_settings"].get("learning_rate", 3e-4)
-        self.weight_decay = parameters["estimator_settings"].get("weight_decay", 1e-5)
-        self.batch_size = int(parameters["estimator_settings"].get("batch_size", 1024))
+        self.epochs = cfg.epochs
+        self.learning_rate = cfg.learning_rate
+        self.weight_decay = cfg.weight_decay
+        self.batch_size = cfg.batch_size
         self.train_generator = torch.Generator()
         self.train_generator.manual_seed(self.seed)
         self.base_learning_rate = float(self.learning_rate)
         self.base_weight_decay = float(self.weight_decay)
-        grad_clip_norm = parameters["estimator_settings"].get("grad_clip_norm")
-        self.grad_clip_norm = (
-            None if grad_clip_norm is None else float(grad_clip_norm)
-        )
+        self.grad_clip_norm = cfg.grad_clip_norm
 
-        if "accumulation_steps" in parameters["estimator_settings"].keys() \
-        and parameters["estimator_settings"]["accumulation_steps"]:
-            self.accumulation_steps = int(parameters["estimator_settings"]["accumulation_steps"])
-            self.sub_batch_size = self.batch_size // self.accumulation_steps
-        else:
-            self.accumulation_steps = 1
-            self.sub_batch_size = self.batch_size
+        self.accumulation_steps = cfg.accumulation_steps
+        self.sub_batch_size = self.batch_size // self.accumulation_steps
 
         self.model.to(device=self.device)
 
-        self.has_custom_param_groups = hasattr(self.model, "get_optimizer_param_groups")
-        self.has_custom_loss = hasattr(self.model, "compute_loss")
-        self.has_custom_scores = hasattr(self.model, "prediction_scores")
-        self.has_custom_proba = hasattr(self.model, "predict_proba_from_output")
-        self.has_data_dependent_init = hasattr(self.model, "data_dependent_init")
-
-        # settings created before this option existed keep the default initialization
-        self.init_output_bias = bool(
-            parameters["estimator_settings"].get("init_output_bias", False)
-        )
+        self.init_output_bias = cfg.init_output_bias
         self.base_dropout = float(parameters["model_parameters"].get("dropout", 0.0))
 
         # A model can declare training settings of its own, as RealMLP does:
@@ -115,41 +161,46 @@ class Estimator:
         self.data_dependent_init_done = False
         self._log_model_training_configuration()
 
-        # setEstimator() keeps useEarlyStopping in the list, where names stay camelCase
-        early_stopping = parameters["estimator_settings"].get("early_stopping")
-        if early_stopping is not None and not early_stopping.get("useEarlyStopping", True):
-            early_stopping = None
+        early_stopping = None
+        if cfg.early_stopping is not None:
+            use_es = cfg.early_stopping.get(
+                "use_early_stopping", cfg.early_stopping.get("useEarlyStopping", True)
+            )
+            if use_es:
+                early_stopping = {
+                    **cfg.early_stopping,
+                    "params": dict(cfg.early_stopping.get("params", {})),
+                }
 
+        scheduler_cfg = None
+        if cfg.scheduler is not None:
+            scheduler_cfg = {
+                **cfg.scheduler,
+                "params": dict(cfg.scheduler.get("params", {})),
+            }
         self.metric = None
-        if (
-            "metric" in parameters["estimator_settings"].keys()
-            and parameters["estimator_settings"]["metric"] is not None
-        ):
-            self.metric = parameters["estimator_settings"]["metric"]
+        if cfg.metric is not None:
+            self.metric = cfg.metric
             if isinstance(self.metric, str):
                 if self.metric == "auc":
                     self.metric = {"name": "auc", "mode": "max"}
                 elif self.metric == "loss":
                     self.metric = {"name": "loss", "mode": "min"}
-            if (
-                "scheduler" in parameters["estimator_settings"].keys()
-                and parameters["estimator_settings"]["scheduler"] is not None
-            ):
-                parameters["estimator_settings"]["scheduler"]["params"]["mode"] = self.metric["mode"]
+            if scheduler_cfg is not None:
+                scheduler_cfg["params"]["mode"] = self.metric["mode"]
             if early_stopping is not None:
                 early_stopping["params"]["mode"] = self.metric["mode"]
 
-        self.optimizer = self._create_optimizer(parameters["estimator_settings"]["optimizer"])
-        self.criterion = parameters["estimator_settings"]["criterion"](reduction="sum")
+        self.optimizer = self._create_optimizer(cfg.optimizer)
+        self.criterion = cfg.criterion(reduction="sum")
 
         self.use_external_lr_scheduler = (
-            "scheduler" in parameters["estimator_settings"].keys()
-            and parameters["estimator_settings"]["scheduler"] is not None
+            scheduler_cfg is not None
             and not (self.apply_dynamic_schedule and self.lr_schedule_name is not None)
         )
         if self.use_external_lr_scheduler:
-            self.scheduler = parameters["estimator_settings"]["scheduler"]["fun"](
-                self.optimizer, **parameters["estimator_settings"]["scheduler"]["params"]
+            self.scheduler = scheduler_cfg["fun"](
+                self.optimizer, **scheduler_cfg["params"]
             )
         else:
             self.scheduler = None
@@ -161,8 +212,7 @@ class Estimator:
 
         self.best_score = None
         self.best_epoch = None
-        torch_compile = parameters["estimator_settings"].get("compile", False)
-        if torch_compile:
+        if cfg.compile:
             self.model = torch.compile(self.model, dynamic=False)
 
     def _configure_determinism(self):
@@ -176,15 +226,21 @@ class Estimator:
         torch.use_deterministic_algorithms(self.deterministic, warn_only=True)
 
     def _log_model_training_configuration(self):
-        if hasattr(self.model, "log_training_config"):
+        if isinstance(self.model, BaseModel):
+            self.model.log_training_config()
+        elif hasattr(self.model, "log_training_config"):
             self.model.log_training_config()
 
     def _create_optimizer(self, optimizer_class):
         params = self.model.parameters()
-        if self.has_custom_param_groups:
+        if isinstance(self.model, BaseModel):
             param_groups = self.model.get_optimizer_param_groups()
-            if param_groups is not None and len(param_groups) > 0:
-                params = param_groups
+        elif hasattr(self.model, "get_optimizer_param_groups"):
+            param_groups = self.model.get_optimizer_param_groups()
+        else:
+            param_groups = None
+        if param_groups is not None and len(param_groups) > 0:
+            params = param_groups
         if isinstance(params, list):
             for group in params:
                 group.setdefault(
@@ -227,7 +283,7 @@ class Estimator:
         }
 
     def _compute_loss(self, predictions, targets):
-        if self.has_custom_loss:
+        if isinstance(self.model, BaseModel) or hasattr(self.model, "compute_loss"):
             return self.model.compute_loss(
                 predictions=predictions,
                 targets=targets,
@@ -236,18 +292,11 @@ class Estimator:
         return self.criterion(predictions.squeeze(), targets.float())
 
     def _prediction_scores(self, predictions):
-        if self.has_custom_scores:
+        if isinstance(self.model, BaseModel) or hasattr(self.model, "prediction_scores"):
             scores = self.model.prediction_scores(predictions)
         else:
             scores = predictions.squeeze()
         return scores.reshape(-1)
-
-    def _prediction_proba(self, predictions):
-        if self.has_custom_proba:
-            proba = self.model.predict_proba_from_output(predictions)
-        else:
-            proba = torch.sigmoid(predictions.squeeze())
-        return proba.reshape(-1)
 
     def _apply_step_hparams(self):
         if not self.apply_dynamic_schedule:
@@ -259,11 +308,16 @@ class Estimator:
         for group in self.optimizer.param_groups:
             group["lr"] = self.base_learning_rate * group.get("lr_factor", 1.0) * lr_scale
             group["weight_decay"] = self.base_weight_decay * group.get("wd_factor", 1.0) * wd_scale
-        if hasattr(self.model, "set_dropout"):
+        if isinstance(self.model, BaseModel) or hasattr(self.model, "set_dropout"):
             self.model.set_dropout(self.base_dropout * drop_scale)
 
     def _maybe_run_data_dependent_init(self, dataloader):
-        if not self.has_data_dependent_init or self.data_dependent_init_done:
+        if self.data_dependent_init_done:
+            return
+        if isinstance(self.model, BaseModel):
+            if not self.model.uses_data_dependent_init:
+                return
+        elif not hasattr(self.model, "data_dependent_init"):
             return
         sampled_batches = []
         max_batches = max(1, self.data_dependent_init_batches)
@@ -291,7 +345,14 @@ class Estimator:
         so early stopping can end training before the model ranks patients at all.
         Models with their own loss or probabilities are left as they are.
         """
-        if not self.init_output_bias or self.has_custom_loss or self.has_custom_proba:
+        if not self.init_output_bias:
+            return
+        if isinstance(self.model, BaseModel):
+            if not self.model.supports_output_bias_init:
+                return
+        elif hasattr(self.model, "compute_loss") or hasattr(
+            self.model, "predict_proba_from_output"
+        ):
             return
         layer = output_layer(self.model)
         targets = dataset_targets(dataset)
@@ -315,7 +376,7 @@ class Estimator:
                 # keep the only batch when the data is smaller than one batch
                 drop_last=len(dataset) > self.batch_size,
             ),
-            pin_memory=True,
+            pin_memory=(torch.device(self.device).type == "cuda"),
         )
 
     def _keep_best_checkpoint(self, checkpoints, all_scores, epoch):
@@ -348,7 +409,7 @@ class Estimator:
                 batch_size=self.batch_size,
                 drop_last=False,
             ),
-            pin_memory=True,
+            pin_memory=(torch.device(self.device).type == "cuda"),
         )
         self._maybe_run_data_dependent_init(train_dataloader)
         self._maybe_init_output_bias(dataset)

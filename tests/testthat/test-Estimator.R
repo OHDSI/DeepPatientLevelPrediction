@@ -770,3 +770,42 @@ test_that("reported losses are averaged over the actual observations", {
   expect_equal(estimator$score(loader)$loss, log(2), tolerance = 1e-6)
   expect_equal(estimator$fit_epoch(loader), log(2), tolerance = 1e-6)
 })
+
+test_that("EstimatorConfig validates settings, accepts find_lr/find_l_r, and rejects unknown keys", {
+  skip_if_no_python()
+  estMod <- importModule("Estimator")
+  cfg <- estMod$EstimatorConfig$from_dict(list(
+    device = "cpu",
+    find_lr = TRUE,
+    batch_size = 32L
+  ))
+  expect_true(cfg$find_lr)
+  expect_equal(cfg$learning_rate, 3e-4)
+  expect_equal(cfg$batch_size, 32L)
+
+  legacyCfg <- estMod$EstimatorConfig$from_dict(list(find_l_r = TRUE))
+  expect_true(legacyCfg$find_lr)
+
+  expect_error(
+    estMod$EstimatorConfig$from_dict(list(batch_siz = 32L, unknown_flag = TRUE)),
+    "Unknown estimator setting\\(s\\): batch_siz, unknown_flag"
+  )
+})
+
+test_that("built-in models inherit BaseModel and PositionalEncoding has no Transformer import cycle", {
+  skip_if_no_python()
+  baseMod <- importModule("BaseModel")
+  peMod <- importModule("PositionalEncodings")
+  for (name in c("ResNet", "MultiLayerPerceptron", "Transformer", "RealMLP")) {
+    cls <- importModule(name)[[name]]
+    expect_true(
+      reticulate::py_eval(
+        sprintf("issubclass(__import__('%s').%s, __import__('BaseModel').BaseModel)", name, name)
+      ),
+      label = name
+    )
+  }
+  expect_error(baseMod$BaseModel()$reset_head(), "does not implement reset_head")
+  expect_null(peMod$NoPositionalEncoding()$get_attention_module_class())
+  expect_null(peMod$SinusoidalPE(dim_token = 8L)$get_attention_module_class())
+})

@@ -455,20 +455,19 @@ createEstimator <- function(parameters) {
 
   estimator <- reticulate::import_from_path("Estimator", path = path)$Estimator
 
+  parameters$estimatorSettings$paramsToTune <- NULL
   parameters$modelParameters <- camelCaseToSnakeCaseNames(
     parameters$modelParameters
   )
   parameters$estimatorSettings <- camelCaseToSnakeCaseNames(
     parameters$estimatorSettings
   )
-  # the options of an init strategy become keyword arguments in Python
-  parameters$estimatorSettings$init_strategy <- snakeCaseNamesDeep(
-    parameters$estimatorSettings$init_strategy
-  )
-  if (!is.null(parameters$estimatorSettings$temporal_settings)) {
-    parameters$estimatorSettings$temporal_settings <- snakeCaseNamesDeep(
-      parameters$estimatorSettings$temporal_settings
-    )
+  for (nested in c("init_strategy", "temporal_settings", "early_stopping")) {
+    if (!is.null(parameters$estimatorSettings[[nested]])) {
+      parameters$estimatorSettings[[nested]] <- snakeCaseNamesDeep(
+        parameters$estimatorSettings[[nested]]
+      )
+    }
   }
   parameters$estimatorSettings <- evalEstimatorSettings(
     parameters$estimatorSettings
