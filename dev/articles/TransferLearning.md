@@ -88,9 +88,7 @@ modelSettings <- DeepPatientLevelPrediction::setResNet(numLayers = c(2),
                              batchSize = 256,
                              epochs = 5,
                              seed = 42
-                           ),
-                           hyperParamSearch = "random",
-                           randomSample = 1)
+                           ))
 ```
 
 ``` r

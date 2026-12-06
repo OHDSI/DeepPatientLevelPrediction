@@ -21,10 +21,11 @@ setEstimator(
   metric = "auc",
   accumulationSteps = NULL,
   seed = NULL,
-  trainValidationSplit = FALSE,
+  trainValidationSplit = NULL,
   initOutputBias = TRUE,
   gradClipNorm = NULL,
-  deterministic = FALSE
+  deterministic = FALSE,
+  holdoutFraction = 0.1
 )
 ```
 
@@ -93,8 +94,10 @@ setEstimator(
 
 - trainValidationSplit:
 
-  Whether to use a train-validation split for model selection instead of
-  cross-validation.
+  Deprecated. To score each hyperparameter candidate on one validation
+  fold instead of cross-validating it, use
+  `PatientLevelPrediction::createHyperparameterSettings(validation = "trainValidation")`
+  in `runPlp()`.
 
 - initOutputBias:
 
@@ -121,6 +124,13 @@ setEstimator(
   training with the same seed and data gives the same model each time.
   This matters mostly on a GPU, and makes training slower. Operations
   that have no deterministic version give a warning.
+
+- holdoutFraction:
+
+  The fraction of the training data held out, stratified by outcome, to
+  choose the best epoch and to stop early. Each fit, in the
+  hyperparameter search and of the final model, holds out its own rows
+  and is trained on the rest.
 
 ## Value
 

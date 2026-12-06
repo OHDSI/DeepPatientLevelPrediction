@@ -109,14 +109,13 @@
 <span class="r-in"><span>  residualDropout <span class="op">=</span> <span class="fl">0</span>,</span></span>
 <span class="r-in"><span>  hiddenDropout <span class="op">=</span> <span class="fl">0</span>,</span></span>
 <span class="r-in"><span>  sizeEmbedding <span class="op">=</span> <span class="fl">8</span>,</span></span>
-<span class="r-in"><span>  hyperParamSearch <span class="op">=</span> <span class="st">"grid"</span>,</span></span>
 <span class="r-in"><span>  estimatorSettings <span class="op">=</span> <span class="fu"><a href="setEstimator.html">setEstimator</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>    learningRate <span class="op">=</span> <span class="fl">0.001</span>, batchSize <span class="op">=</span> <span class="fl">64</span>, epochs <span class="op">=</span> <span class="fl">1</span>, seed <span class="op">=</span> <span class="fl">42</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">analysisPath</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"deep-plp-example-"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">analysisPath</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="fitEstimator.html">fitEstimator</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu">PatientLevelPrediction</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/PatientLevelPrediction/reference/fitPlp.html" class="external-link">fitPlp</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  trainData <span class="op">=</span> <span class="va">splitData</span><span class="op">$</span><span class="va">Train</span>,</span></span>
 <span class="r-in"><span>  modelSettings <span class="op">=</span> <span class="va">modelSettings</span>,</span></span>
 <span class="r-in"><span>  analysisId <span class="op">=</span> <span class="fl">1</span>,</span></span>
@@ -132,14 +131,13 @@
 <span class="r-in"><span>    learningRate <span class="op">=</span> <span class="fl">0.001</span>, batchSize <span class="op">=</span> <span class="fl">64</span>, epochs <span class="op">=</span> <span class="fl">1</span>, seed <span class="op">=</span> <span class="fl">42</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">finetuneSettings</span><span class="op">$</span><span class="va">modelType</span></span></span>
+<span class="r-in"><span><span class="va">finetuneSettings</span><span class="op">$</span><span class="va">settings</span><span class="op">$</span><span class="va">modelClass</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Clean up this example's files. In real use, keep modelPath until</span></span></span>
 <span class="r-in"><span><span class="co"># fine-tuning finishes: finetuneSettings refers to the saved model files.</span></span></span>
 <span class="r-in"><span><span class="fu">Andromeda</span><span class="fu">::</span><span class="fu">close</span><span class="op">(</span><span class="va">splitData</span><span class="op">$</span><span class="va">Train</span><span class="op">$</span><span class="va">covariateData</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">Andromeda</span><span class="fu">::</span><span class="fu">close</span><span class="op">(</span><span class="va">plpData</span><span class="op">$</span><span class="va">covariateData</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">analysisPath</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">model</span><span class="op">$</span><span class="va">model</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

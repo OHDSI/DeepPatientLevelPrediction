@@ -31,8 +31,8 @@ setRealMLP(
   featureScaleMode = "auto",
   estimatorSettings = setEstimator(learningRate = 0.002, weightDecay = 0.02, batchSize =
     256L, epochs = 256L, scheduler = NULL, earlyStopping = NULL, metric = "loss"),
-  hyperParamSearch = "grid",
-  randomSample = 100,
+  hyperParamSearch = NULL,
+  randomSample = NULL,
   randomSampleSeed = NULL,
   device = NULL
 )
@@ -139,20 +139,12 @@ setRealMLP(
   and its own loss, so `criterion` is not used. Early stopping is
   possible, but the paper trains for all epochs.
 
-- hyperParamSearch:
+- hyperParamSearch, randomSample, randomSampleSeed:
 
-  Which kind of hyperparameter search to use: random sampling or
-  exhaustive grid search. Default: "grid"
-
-- randomSample:
-
-  How many random samples from hyperparameter space to use when
-  `hyperParamSearch = "random"`. If there are fewer combinations, each
-  is used once.
-
-- randomSampleSeed:
-
-  Random seed to sample hyperparameter combinations
+  Deprecated. Set the search with
+  `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()`
+  in `runPlp()`. A random search given with these is still drawn from
+  the combinations when the settings are created.
 
 - device:
 
@@ -173,11 +165,8 @@ robust scaling and clipping, is handled upstream.
 ``` r
 realMlpSettings <- setRealMLP(
   sizeHidden = c(128, 256),
-  dropout = c(0.1, 0.2),
-  hyperParamSearch = "random",
-  randomSample = 2,
-  randomSampleSeed = 42
+  dropout = c(0.1, 0.2)
 )
-length(realMlpSettings$param)
-#> [1] 2
+realMlpSettings$param$sizeHidden
+#> [1] 128 256
 ```

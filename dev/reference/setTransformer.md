@@ -20,8 +20,8 @@ setTransformer(
     0.1), maxSequenceLength = 256, truncation = "tail", timeTokens = TRUE),
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-04, batchSize
     = 512, epochs = 10, seed = NULL, device = "cpu"),
-  hyperParamSearch = "random",
-  randomSample = 1,
+  hyperParamSearch = NULL,
+  randomSample = NULL,
   randomSampleSeed = NULL
 )
 ```
@@ -79,23 +79,17 @@ setTransformer(
   Estimator settings created by
   [`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md).
 
-- hyperParamSearch:
+- hyperParamSearch, randomSample, randomSampleSeed:
 
-  Hyperparameter-search strategy, either `"random"` or `"grid"`.
-
-- randomSample:
-
-  Number of combinations sampled when `hyperParamSearch = "random"`. If
-  there are fewer combinations, each is used once.
-
-- randomSampleSeed:
-
-  Random seed used when sampling combinations.
+  Deprecated. Set the search with
+  `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()`
+  in `runPlp()`. A random search given with these is still drawn from
+  the combinations when the settings are created.
 
 ## Value
 
-A `modelSettings` object. Temporal settings are stored as attributes on
-its parameter grid.
+A `modelSettings` object. Temporal settings are stored in its
+`settings`.
 
 ## Details
 

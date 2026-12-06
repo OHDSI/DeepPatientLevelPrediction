@@ -16,10 +16,12 @@
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/checkHigherEqual.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/checkIsClass.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/expandComponentGrid.html</loc></url>
+<url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fingerprintDeepData.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fitEstimator.html</loc></url>
-<url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/gridCvDeep.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/index.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/predictDeepEstimator.html</loc></url>
+<url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/prepareDeepData.html</loc></url>
+<url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/saveLoadDeepEstimator.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setCustomEmbeddingModel.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setDefaultResNet.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setDefaultTransformer.html</loc></url>
@@ -32,6 +34,6 @@
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/snakeCaseToCamelCase.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/snakeCaseToCamelCaseNames.html</loc></url>
 <url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/torch.html</loc></url>
-<url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/trainingCache.html</loc></url>
+<url><loc>https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/trainDeepEstimator.html</loc></url>
 </urlset>
 

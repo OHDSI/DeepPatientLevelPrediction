@@ -66,7 +66,7 @@
 Egill Fridgeirsson, Chungsoo Kim, Henrik John, Seng Chan You, Xiaoyong
 Pan</h4>
             
-            <h4 data-toc-skip class="date">2026-11-17</h4>
+            <h4 data-toc-skip class="date">2026-12-06</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/OHDSI/DeepPatientLevelPrediction/blob/develop/vignettes/BuildingDeepModels.Rmd" class="external-link"><code>vignettes/BuildingDeepModels.Rmd</code></a></small>
       <div class="d-none name"><code>BuildingDeepModels.Rmd</code></div>
@@ -242,15 +242,21 @@ hyperparameters, so it trains one model. To search hyperparameters, give
 several values for the hyperparameters you want to tune; the examples in
 each function’s help page show the search space the package used to
 search by default.</p>
-<p>The <code>hyperParamSearch</code> chooses the strategy to find the
-best hyperparameters. Currently a random search and grid search are
-supported. Grid search searches every possible combination of
-hyperparameters while random search samples randomly from the
-combinations. Since neural networks can be very flexible and have many
-hyperparameter combinations it’s almost never feasible to do a full grid
-search unless the network is really small.</p>
-<p>The <code>randomSample</code> chooses how many random samples to use.
-If there are fewer combinations, each is used once.</p>
+<p><code>PatientLevelPrediction</code> runs the search, as the
+<code>hyperparameterSettings</code> of <code>runPlp()</code> say. By
+default, from
+<code><a href="https://ohdsi.github.io/PatientLevelPrediction/reference/createHyperparameterSettings.html" class="external-link">PatientLevelPrediction::createHyperparameterSettings()</a></code>, it
+is a grid search: it fits every combination of the values. Since neural
+networks can be very flexible and have many hyperparameter combinations
+it’s almost never feasible to do a full grid search unless the network
+is really small. A random search,
+<code>createHyperparameterSettings(search = "random", sampleSize = 10)</code>,
+fits a sample of the combinations. Each candidate is scored by
+cross-validation on the training data, and the best one is fitted on all
+the training data.</p>
+<p>Each fit holds out part of its training data, 10% by default
+(<code>holdoutFraction</code> in <code><a href="../reference/setEstimator.html">setEstimator()</a></code>), to choose
+the best epoch and to stop early.</p>
 <p>The <code>device</code> specifies what device to use. Either
 <code>cpu</code> or <code>cuda</code>. If you have multiple GPUs, use
 <code>cuda:x</code>, where <code>x</code> is the GPU number as seen in
@@ -271,8 +277,8 @@ data and then fit the model with that configuration using all the
 training data. The standard output of <code>runPlp()</code> will be
 returned - this contains the MLP model along with the performance
 details and settings. Note that all possible combinations are
-2<em>2</em>2*2 or 16 but specify <code>randomSample=10</code> to only
-try 10 of those.</p>
+2<em>2</em>2*2 or 16 but <code>sampleSize = 10</code> tries only 10 of
+those.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">modelSettings</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setMultiLayerPerceptron.html">setMultiLayerPerceptron</a></span><span class="op">(</span></span>
 <span>  numLayers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="fl">5L</span><span class="op">)</span>,</span>
@@ -285,14 +291,16 @@ try 10 of those.</p>
 <span>    batchSize <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">128L</span><span class="op">)</span>,</span>
 <span>    epochs<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5L</span><span class="op">)</span>,</span>
 <span>    seed<span class="op">=</span><span class="fl">12L</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  randomSample<span class="op">=</span><span class="fl">10L</span></span>
+<span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mlpResult</span> <span class="op">&lt;-</span> <span class="fu">PatientLevelPrediction</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/PatientLevelPrediction/reference/runPlp.html" class="external-link">runPlp</a></span><span class="op">(</span></span>
 <span>    plpData <span class="op">=</span> <span class="va">plpData</span>,</span>
 <span>    outcomeId <span class="op">=</span> <span class="fl">3</span>,</span>
 <span>    modelSettings <span class="op">=</span> <span class="va">modelSettings</span>,</span>
+<span>    hyperparameterSettings <span class="op">=</span> <span class="fu">PatientLevelPrediction</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/PatientLevelPrediction/reference/createHyperparameterSettings.html" class="external-link">createHyperparameterSettings</a></span><span class="op">(</span></span>
+<span>      search <span class="op">=</span> <span class="st">"random"</span>, sampleSize <span class="op">=</span> <span class="fl">10</span>, randomSeed <span class="op">=</span> <span class="fl">42</span></span>
+<span>    <span class="op">)</span>,</span>
 <span>    analysisId <span class="op">=</span> <span class="st">'MLP'</span>,</span>
 <span>    analysisName <span class="op">=</span> <span class="st">'Testing Deep Learning'</span>,</span>
 <span>    populationSettings <span class="op">=</span> <span class="va">populationSettings</span>,</span>
@@ -370,14 +378,11 @@ during training</p>
 <p><code>epochs</code> : How many runs through the data</p>
 </div>
 <div class="section level6">
-<h6 id="hyperparameter-tuning-inputs">Hyperparameter tuning inputs:<a class="anchor" aria-label="anchor" href="#hyperparameter-tuning-inputs"></a>
+<h6 id="hyperparameter-tuning">Hyperparameter tuning:<a class="anchor" aria-label="anchor" href="#hyperparameter-tuning"></a>
 </h6>
-<p><code>hyperParamSearch</code> : Which type of hyperparameter search
-to use, either random sampling or exhaustive (grid) search</p>
-<p><code>randomSample</code>: If doing a random search for
-hyperparameters, how many random samples to use</p>
-<p><code>randomSampleSeed</code>: Seed to make hyperparameter search
-reproducible</p>
+<p>The search over the values given is set with the
+<code>hyperparameterSettings</code> of <code>runPlp()</code>, as for the
+MLP above.</p>
 </div>
 </div>
 <div class="section level5">
@@ -404,9 +409,7 @@ option.</p>
 <span>                                   <span class="co">#device='cuda:0', # uncomment to use GPU</span></span>
 <span>                                   batchSize <span class="op">=</span> <span class="fl">128L</span>,</span>
 <span>                                   epochs <span class="op">=</span> <span class="fl">3L</span>,</span>
-<span>                                   seed <span class="op">=</span> <span class="fl">42L</span><span class="op">)</span>,</span>
-<span>  hyperParamSearch <span class="op">=</span> <span class="st">'random'</span>,</span>
-<span>  randomSample <span class="op">=</span> <span class="fl">1</span></span>
+<span>                                   seed <span class="op">=</span> <span class="fl">42L</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">resResult</span> <span class="op">&lt;-</span> <span class="fu">PatientLevelPrediction</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/PatientLevelPrediction/reference/runPlp.html" class="external-link">runPlp</a></span><span class="op">(</span></span>
@@ -447,9 +450,10 @@ be called with one value per argument for a fixed model configuration,
 or with multiple values for tunable parameters such as
 <code>numLayers</code>, <code>sizeHidden</code>, <code>dropout</code>,
 and <code>sizeEmbedding</code> to run a hyperparameter or sensitivity
-search. By default, RealMLP uses grid search over the supplied values.
-Set <code>hyperParamSearch = "random"</code> and
-<code>randomSample</code> to sample from the expanded grid instead.</p>
+search. <code>PatientLevelPrediction</code> runs a grid search over the
+supplied values by default;
+<code>hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = )</code>
+in <code>runPlp()</code> samples from them instead.</p>
 <p>Its <code>estimatorSettings</code> default to the training settings
 of the paper: AdamW with a learning rate of 2e-3 and weight decay of
 0.02, batches of 256 and 256 epochs, keeping the epoch with the lowest
@@ -504,17 +508,16 @@ ignored.</p>
 <span>    <span class="op">)</span>,</span>
 <span>    saveDirectory <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">'RealMLP'</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span></code></pre></div>
-<p>For example, the following settings sample four RealMLP
-configurations from the expanded grid:</p>
+<p>For example, the following settings define 16 RealMLP configurations,
+of which
+<code>createHyperparameterSettings(search = "random", sampleSize = 4)</code>
+in <code>runPlp()</code> fits four:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">modelSettings</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setRealMLP.html">setRealMLP</a></span><span class="op">(</span></span>
 <span>  numLayers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2L</span>, <span class="fl">3L</span><span class="op">)</span>,</span>
 <span>  sizeHidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">128L</span>, <span class="fl">256L</span><span class="op">)</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.2</span><span class="op">)</span>,</span>
-<span>  numericEmbeddingMode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"scale"</span>, <span class="st">"pbld"</span><span class="op">)</span>,</span>
-<span>  hyperParamSearch <span class="op">=</span> <span class="st">"random"</span>,</span>
-<span>  randomSample <span class="op">=</span> <span class="fl">4L</span>,</span>
-<span>  randomSampleSeed <span class="op">=</span> <span class="fl">42L</span></span>
+<span>  numericEmbeddingMode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"scale"</span>, <span class="st">"pbld"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -593,8 +596,7 @@ feedforward block</p>
 <span>                                  batchSize <span class="op">=</span> <span class="fl">128L</span>,</span>
 <span>                                  epochs <span class="op">=</span> <span class="fl">10L</span>,</span>
 <span>                                  device <span class="op">=</span> <span class="st">'cpu'</span></span>
-<span>                                <span class="op">)</span>,</span>
-<span>                                randomSample<span class="op">=</span><span class="fl">1L</span><span class="op">)</span></span></code></pre></div>
+<span>                                <span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">TransformerResult</span> <span class="op">&lt;-</span> <span class="fu">PatientLevelPrediction</span><span class="fu">::</span><span class="fu"><a href="https://ohdsi.github.io/PatientLevelPrediction/reference/runPlp.html" class="external-link">runPlp</a></span><span class="op">(</span></span>
 <span>    plpData <span class="op">=</span> <span class="va">plpData</span>,</span>

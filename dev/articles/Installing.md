@@ -141,9 +141,7 @@ modelSettings <- DeepPatientLevelPrediction::setResNet(
     batchSize = 128L,
     epochs = 3L,
     seed = 42L
-  ),
-  hyperParamSearch = "random",
-  randomSample = 1L
+  )
 )
 
 stopifnot(inherits(modelSettings, "modelSettings"))

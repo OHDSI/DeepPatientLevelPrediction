@@ -77,8 +77,8 @@ classification.</p>
 <span>  featureScaleMode <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  estimatorSettings <span class="op">=</span> <span class="fu"><a href="setEstimator.html">setEstimator</a></span><span class="op">(</span>learningRate <span class="op">=</span> <span class="fl">0.002</span>, weightDecay <span class="op">=</span> <span class="fl">0.02</span>, batchSize <span class="op">=</span></span>
 <span>    <span class="fl">256L</span>, epochs <span class="op">=</span> <span class="fl">256L</span>, scheduler <span class="op">=</span> <span class="cn">NULL</span>, earlyStopping <span class="op">=</span> <span class="cn">NULL</span>, metric <span class="op">=</span> <span class="st">"loss"</span><span class="op">)</span>,</span>
-<span>  hyperParamSearch <span class="op">=</span> <span class="st">"grid"</span>,</span>
-<span>  randomSample <span class="op">=</span> <span class="fl">100</span>,</span>
+<span>  hyperParamSearch <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  randomSample <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  randomSampleSeed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  device <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -186,19 +186,11 @@ its own loss, so <code>criterion</code> is not used. Early stopping is possible,
 the paper trains for all epochs.</p></dd>
 
 
-<dt id="arg-hyperparamsearch">hyperParamSearch<a class="anchor" aria-label="anchor" href="#arg-hyperparamsearch"></a></dt>
-<dd><p>Which kind of hyperparameter search to use: random
-sampling or exhaustive grid search. Default: "grid"</p></dd>
-
-
-<dt id="arg-randomsample">randomSample<a class="anchor" aria-label="anchor" href="#arg-randomsample"></a></dt>
-<dd><p>How many random samples from hyperparameter space to use
-when <code>hyperParamSearch = "random"</code>. If there are fewer combinations, each is
-used once.</p></dd>
-
-
-<dt id="arg-randomsampleseed">randomSampleSeed<a class="anchor" aria-label="anchor" href="#arg-randomsampleseed"></a></dt>
-<dd><p>Random seed to sample hyperparameter combinations</p></dd>
+<dt id="arg-hyperparamsearch-randomsample-randomsampleseed">hyperParamSearch, randomSample, randomSampleSeed<a class="anchor" aria-label="anchor" href="#arg-hyperparamsearch-randomsample-randomsampleseed"></a></dt>
+<dd><p>Deprecated. Set the
+search with <code>hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()</code> in <code>runPlp()</code>. A
+random search given with these is still drawn from the combinations when
+the settings are created.</p></dd>
 
 
 <dt id="arg-device">device<a class="anchor" aria-label="anchor" href="#arg-device"></a></dt>
@@ -220,13 +212,10 @@ Preprocessing, including robust scaling and clipping, is handled upstream.</p>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">realMlpSettings</span> <span class="op">&lt;-</span> <span class="fu">setRealMLP</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  sizeHidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">128</span>, <span class="fl">256</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  dropout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.2</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  hyperParamSearch <span class="op">=</span> <span class="st">"random"</span>,</span></span>
-<span class="r-in"><span>  randomSample <span class="op">=</span> <span class="fl">2</span>,</span></span>
-<span class="r-in"><span>  randomSampleSeed <span class="op">=</span> <span class="fl">42</span></span></span>
+<span class="r-in"><span>  dropout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.2</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">realMlpSettings</span><span class="op">$</span><span class="va">param</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 2</span>
+<span class="r-in"><span><span class="va">realMlpSettings</span><span class="op">$</span><span class="va">param</span><span class="op">$</span><span class="va">sizeHidden</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 128 256</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

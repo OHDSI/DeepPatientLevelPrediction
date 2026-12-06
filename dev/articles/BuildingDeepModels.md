@@ -172,16 +172,22 @@ for the hyperparameters you want to tune; the examples in each
 function’s help page show the search space the package used to search by
 default.
 
-The `hyperParamSearch` chooses the strategy to find the best
-hyperparameters. Currently a random search and grid search are
-supported. Grid search searches every possible combination of
-hyperparameters while random search samples randomly from the
-combinations. Since neural networks can be very flexible and have many
-hyperparameter combinations it’s almost never feasible to do a full grid
-search unless the network is really small.
+`PatientLevelPrediction` runs the search, as the
+`hyperparameterSettings` of `runPlp()` say. By default, from
+[`PatientLevelPrediction::createHyperparameterSettings()`](https://ohdsi.github.io/PatientLevelPrediction/reference/createHyperparameterSettings.html),
+it is a grid search: it fits every combination of the values. Since
+neural networks can be very flexible and have many hyperparameter
+combinations it’s almost never feasible to do a full grid search unless
+the network is really small. A random search,
+`createHyperparameterSettings(search = "random", sampleSize = 10)`, fits
+a sample of the combinations. Each candidate is scored by
+cross-validation on the training data, and the best one is fitted on all
+the training data.
 
-The `randomSample` chooses how many random samples to use. If there are
-fewer combinations, each is used once.
+Each fit holds out part of its training data, 10% by default
+(`holdoutFraction` in
+[`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md)),
+to choose the best epoch and to stop early.
 
 The `device` specifies what device to use. Either `cpu` or `cuda`. If
 you have multiple GPUs, use `cuda:x`, where `x` is the GPU number as
@@ -201,8 +207,8 @@ one that obtains the greatest AUROC via cross validation in the training
 data and then fit the model with that configuration using all the
 training data. The standard output of `runPlp()` will be returned - this
 contains the MLP model along with the performance details and settings.
-Note that all possible combinations are 2*2*2\*2 or 16 but specify
-`randomSample=10` to only try 10 of those.
+Note that all possible combinations are 2*2*2\*2 or 16 but
+`sampleSize = 10` tries only 10 of those.
 
 ``` r
 
@@ -217,8 +223,7 @@ modelSettings <- setMultiLayerPerceptron(
     batchSize = c(128L),
     epochs=c(5L),
     seed=12L
-  ),
-  randomSample=10L
+  )
 )
 ```
 
@@ -228,6 +233,9 @@ mlpResult <- PatientLevelPrediction::runPlp(
     plpData = plpData,
     outcomeId = 3,
     modelSettings = modelSettings,
+    hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings(
+      search = "random", sampleSize = 10, randomSeed = 42
+    ),
     analysisId = 'MLP',
     analysisName = 'Testing Deep Learning',
     populationSettings = populationSettings,
@@ -306,15 +314,10 @@ weights
 
 `epochs` : How many runs through the data
 
-###### Hyperparameter tuning inputs:
+###### Hyperparameter tuning:
 
-`hyperParamSearch` : Which type of hyperparameter search to use, either
-random sampling or exhaustive (grid) search
-
-`randomSample`: If doing a random search for hyperparameters, how many
-random samples to use
-
-`randomSampleSeed`: Seed to make hyperparameter search reproducible
+The search over the values given is set with the
+`hyperparameterSettings` of `runPlp()`, as for the MLP above.
 
 ##### Example Code
 
@@ -340,9 +343,7 @@ resnetSettings <- setResNet(
                                    #device='cuda:0', # uncomment to use GPU
                                    batchSize = 128L,
                                    epochs = 3L,
-                                   seed = 42L),
-  hyperParamSearch = 'random',
-  randomSample = 1
+                                   seed = 42L)
 )
 ```
 
@@ -385,9 +386,10 @@ Like the other model setting helpers,
 can be called with one value per argument for a fixed model
 configuration, or with multiple values for tunable parameters such as
 `numLayers`, `sizeHidden`, `dropout`, and `sizeEmbedding` to run a
-hyperparameter or sensitivity search. By default, RealMLP uses grid
-search over the supplied values. Set `hyperParamSearch = "random"` and
-`randomSample` to sample from the expanded grid instead.
+hyperparameter or sensitivity search. `PatientLevelPrediction` runs a
+grid search over the supplied values by default;
+`hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = )`
+in `runPlp()` samples from them instead.
 
 Its `estimatorSettings` default to the training settings of the paper:
 AdamW with a learning rate of 2e-3 and weight decay of 0.02, batches of
@@ -449,8 +451,9 @@ realMlpResult <- PatientLevelPrediction::runPlp(
   )
 ```
 
-For example, the following settings sample four RealMLP configurations
-from the expanded grid:
+For example, the following settings define 16 RealMLP configurations, of
+which `createHyperparameterSettings(search = "random", sampleSize = 4)`
+in `runPlp()` fits four:
 
 ``` r
 
@@ -458,10 +461,7 @@ modelSettings <- setRealMLP(
   numLayers = c(2L, 3L),
   sizeHidden = c(128L, 256L),
   dropout = c(0.1, 0.2),
-  numericEmbeddingMode = c("scale", "pbld"),
-  hyperParamSearch = "random",
-  randomSample = 4L,
-  randomSampleSeed = 42L
+  numericEmbeddingMode = c("scale", "pbld")
 )
 ```
 
@@ -536,8 +536,7 @@ modelSettings <- setTransformer(numBlocks = 3L,
                                   batchSize = 128L,
                                   epochs = 10L,
                                   device = 'cpu'
-                                ),
-                                randomSample=1L)
+                                ))
 ```
 
 ``` r

@@ -13,8 +13,8 @@ setMultiLayerPerceptron(
   sizeEmbedding = 256,
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-06, batchSize
     = 1024, epochs = 50, device = "cpu"),
-  hyperParamSearch = "random",
-  randomSample = 100,
+  hyperParamSearch = NULL,
+  randomSample = NULL,
   randomSampleSeed = NULL
 )
 ```
@@ -42,18 +42,12 @@ setMultiLayerPerceptron(
   Estimator settings created by
   [`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md).
 
-- hyperParamSearch:
+- hyperParamSearch, randomSample, randomSampleSeed:
 
-  Hyperparameter-search strategy, either `"random"` or `"grid"`.
-
-- randomSample:
-
-  Number of combinations sampled when `hyperParamSearch = "random"`. If
-  there are fewer combinations, each is used once.
-
-- randomSampleSeed:
-
-  Random seed used when sampling combinations.
+  Deprecated. Set the search with
+  `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()`
+  in `runPlp()`. A random search given with these is still drawn from
+  the combinations when the settings are created.
 
 ## Value
 
@@ -62,8 +56,9 @@ A `modelSettings` object for use with `PatientLevelPrediction`.
 ## Details
 
 The defaults define one model. To search hyperparameters, give several
-values; the example shows the search space that the package used to
-search by default.
+values; `PatientLevelPrediction` searches them as its hyperparameter
+settings say. The example shows the search space that the package used
+to search by default.
 
 ## Examples
 
@@ -71,7 +66,7 @@ search by default.
 # one model, with the default hyperparameters
 mlpSettings <- setMultiLayerPerceptron()
 
-# a random search over 100 of the 1,792 combinations of this space
+# a search space of 1,792 combinations
 mlpSearch <- setMultiLayerPerceptron(
   numLayers = 1:8,
   sizeHidden = 2^(6:9),
@@ -82,9 +77,12 @@ mlpSearch <- setMultiLayerPerceptron(
     weightDecay = c(1e-6, 1e-3),
     batchSize = 1024,
     epochs = 30
-  ),
-  hyperParamSearch = "random",
-  randomSample = 100,
-  randomSampleSeed = 42
+  )
 )
+#> Warning: These settings define 1,792 hyperparameter combinations. PatientLevelPrediction's default grid search fits every one of them; for a random search use `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = )` in `runPlp()`.
+# fit a random search of 100 of its combinations with
+# PatientLevelPrediction::runPlp(..., hyperparameterSettings =
+#   PatientLevelPrediction::createHyperparameterSettings(
+#     search = "random", sampleSize = 100, randomSeed = 42
+#   ))
 ```

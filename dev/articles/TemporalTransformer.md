@@ -113,8 +113,7 @@ modelSettings <- DeepPatientLevelPrediction::setTransformer(
     batchSize = 64L,
     epochs = 3L,
     device = "cpu"
-  ),
-  randomSample = 1L
+  )
 )
 ```
 

@@ -20,10 +20,6 @@
   : helper function to check class of input
 - [`expandComponentGrid()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/expandComponentGrid.md)
   : Expand a Component's Hyperparameter Grid
-- [`fitEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fitEstimator.md)
-  : Fit a Deep Learning Estimator
-- [`gridCvDeep()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/gridCvDeep.md)
-  : Tune a Deep Learning Estimator
 - [`predictDeepEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/predictDeepEstimator.md)
   : Predict with a Deep Learning Estimator
 - [`setCustomEmbeddingModel()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setCustomEmbeddingModel.md)
@@ -46,5 +42,3 @@
   : Convert the names of an object from snake case to camel case
 - [`torch`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/torch.md)
   : PyTorch Module
-- [`trainingCache`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/trainingCache.md)
-  : TrainingCache

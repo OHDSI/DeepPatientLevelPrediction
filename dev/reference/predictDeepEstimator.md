@@ -1,7 +1,8 @@
 # Predict with a Deep Learning Estimator
 
-Applies a fitted deep learning model to prepared patient-level
-prediction data.
+Applies a fitted deep learning model to patient-level prediction data.
+This is the `predict` hook of the package's models for
+`PatientLevelPrediction`, which also predicts with saved models.
 
 ## Usage
 
@@ -13,11 +14,17 @@ predictDeepEstimator(plpModel, data, cohort)
 
 - plpModel:
 
-  A fitted `plpModel` or an in-memory Python estimator.
+  A fitted `plpModel`, or during the hyperparameter search the Python
+  estimator that
+  [`trainDeepEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/trainDeepEstimator.md)
+  returned.
 
 - data:
 
-  A `plpData` object or a compatible PyTorch dataset.
+  A `plpData` object, or during the hyperparameter search some rows of
+  the data that
+  [`prepareDeepData()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/prepareDeepData.md)
+  prepared.
 
 - cohort:
 
@@ -69,14 +76,13 @@ modelSettings <- setResNet(
   residualDropout = 0,
   hiddenDropout = 0,
   sizeEmbedding = 8,
-  hyperParamSearch = "grid",
   estimatorSettings = setEstimator(
     learningRate = 0.001, batchSize = 64, epochs = 1, seed = 42
   )
 )
 analysisPath <- tempfile("deep-plp-example-")
 dir.create(analysisPath)
-model <- fitEstimator(
+model <- PatientLevelPrediction::fitPlp(
   trainData = splitData$Train,
   modelSettings = modelSettings,
   analysisId = 1,
@@ -96,6 +102,5 @@ Andromeda::close(splitData$Test$covariateData)
 Andromeda::close(splitData$Train$covariateData)
 Andromeda::close(plpData$covariateData)
 unlink(analysisPath, recursive = TRUE)
-unlink(model$model, recursive = TRUE)
 } # }
 ```

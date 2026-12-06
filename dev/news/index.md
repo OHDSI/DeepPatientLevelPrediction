@@ -2,8 +2,45 @@
 
 ## DeepPatientLevelPrediction 2.4.0.9999
 
-New features - Add a `min_epochs` parameter to early stopping, so that
-training runs for at least that many epochs before it can stop early
+New features - Fit the models through `PatientLevelPrediction`‘s model
+interface, which needs `PatientLevelPrediction` 6.7.0. The model
+settings are in its layout: `param` holds the values of each
+hyperparameter and `settings` the model’s settings and the hooks
+[`prepareDeepData()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/prepareDeepData.md),
+[`trainDeepEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/trainDeepEstimator.md),
+[`predictDeepEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/predictDeepEstimator.md)
+and
+[`saveLoadDeepEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/saveLoadDeepEstimator.md).
+`PatientLevelPrediction` runs the hyperparameter search, the
+cross-validation and the final fit, so: - The search is set with the
+`hyperparameterSettings` of `runPlp()`: a grid search by default, or
+`createHyperparameterSettings(search = "random", sampleSize = )`.
+Settings that define more than 1,000 combinations give a warning. - Each
+candidate is scored by the mean of its folds’ metric instead of by
+pooling the folds’ predictions. -
+`createHyperparameterSettings(validation = "trainValidation")` scores
+each candidate on one validation fold, which `trainValidationSplit` did
+before. - A candidate that runs out of memory is skipped with
+`stopCandidate()`, and the search goes on. - An interrupted search
+resumes where it stopped when it is run again with the same data and
+settings, and the same `analysisPath`. The models’
+[`fingerprintDeepData()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fingerprintDeepData.md)
+hook tells `PatientLevelPrediction` what counts as the same: the
+processed data, the settings without the device or a generated seed, and
+the contents of embedding and fine-tuning files.
+`options(plp.resumeSearch = FALSE)` turns this off. - The results
+database stores the model type as `"binary"` and the model, such as
+`"ResNet"`, as the model name. - Choose the best epoch and stop early on
+rows that each fit holds out, 10% of its training data stratified by
+outcome by default (`holdoutFraction` in
+[`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md)).
+The epoch was chosen on the fold that also scored the candidate, and the
+final model then replayed that fold’s epochs and learning rates on all
+the training data. The final model is now fitted like the candidates, so
+its predictions change. - Models saved by earlier versions still load
+and predict the same. - Add a `min_epochs` parameter to early stopping,
+so that training runs for at least that many epochs before it can stop
+early
 ([\#36](https://github.com/OHDSI/DeepPatientLevelPrediction/issues/36)). -
 Start the bias of the output layer at the log-odds of the outcome rate
 in the training data, controlled by `initOutputBias` in
@@ -27,8 +64,7 @@ learning rate, batch size, epochs, seed, early stopping, `gradClipNorm`
 and `deterministic` can be set and tuned. The default keeps the paper’s
 training settings. A `scheduler` is ignored with a warning, because
 RealMLP follows its own learning rate schedule. `learningRate = "auto"`
-works too: the final model starts from the rate the learning rate finder
-chose, which is now recorded as `baseLR` in the learning schedule. -
+works too. -
 [`setResNet()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setResNet.md)
 and
 [`setMultiLayerPerceptron()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setMultiLayerPerceptron.md)
@@ -78,39 +114,31 @@ Restore the weights of the best epoch after training. Checkpoints shared
 storage with the live model, so cross-validation predictions came from
 the last epoch. - Select the automatic learning rate within each fold on
 training data only, so that held-out outcomes no longer influence it. -
-Invalidate the training cache when the data, outcomes, folds, feature
-mapping, estimator settings, tuning metric, or the contents of
-finetuning and custom embedding files change, not only the parameter
-grid. Caches from earlier versions are recomputed. - Use the tuning
-metric and direction requested through `hyperparameterSettings` when
-selecting hyperparameters and trimming the cache. Its `search`,
-`sampleSize`, `randomSeed` and `generator` settings are not used, and a
-warning now says so; the search is set in the model settings. - Give
-tied positive and negative predictions half credit in the AUC used for
-early stopping and epoch selection. - Clear gradients between learning
-rate finder trials. - Handle a loss minimum within the first few
-learning rate finder steps. It failed with an `argmin` error, or picked
-a rate from beyond the minimum. - Train the final model when the data is
-smaller than one batch, instead of silently returning an untrained
-model. - Score validation data whose last batch holds a single patient,
-which failed with a zero-dimensional tensor error. - Report training and
-validation loss per observation when the last batch is incomplete. -
-Keep patients without any retained covariates when training and
-predicting, and raise an error if predictions do not match the cohort. -
-Pass the `beta2` setting of RealMLP to the optimizer. AdamW used its
-default of 0.999 instead of RealMLP’s 0.95, so RealMLP results change. -
-Assign custom embeddings to the right covariates. Vectors were shifted
-to the preceding column, and depended on the order of the embeddings
-file. A concept with more than one vector in the file is now an error. -
-Make predictions independent of the padded sequence width for custom
-embedding models, RealMLP with mean aggregation and convolutional
-positional encodings. - Compute time token gaps in days from the time
-reference: its `timePart` and `timeInterval` for temporal sequence
-covariates, or the start day of each time window for covariates with
-explicit windows. Raise an error if neither is available. - Leave frozen
-RealMLP layers unchanged during data-dependent initialization. - Use the
-requested `sigma` in `TemporalPE` when it is not learnable. It was
-applied as exp(sigma), so the default of 1 acted as 2.72. - Add the
+Give tied positive and negative predictions half credit in the AUC used
+for early stopping and epoch selection. - Clear gradients between
+learning rate finder trials. - Handle a loss minimum within the first
+few learning rate finder steps. It failed with an `argmin` error, or
+picked a rate from beyond the minimum. - Train the final model when the
+data is smaller than one batch, instead of silently returning an
+untrained model. - Score validation data whose last batch holds a single
+patient, which failed with a zero-dimensional tensor error. - Report
+training and validation loss per observation when the last batch is
+incomplete. - Keep patients without any retained covariates when
+training and predicting, and raise an error if predictions do not match
+the cohort. - Pass the `beta2` setting of RealMLP to the optimizer.
+AdamW used its default of 0.999 instead of RealMLP’s 0.95, so RealMLP
+results change. - Assign custom embeddings to the right covariates.
+Vectors were shifted to the preceding column, and depended on the order
+of the embeddings file. A concept with more than one vector in the file
+is now an error. - Make predictions independent of the padded sequence
+width for custom embedding models, RealMLP with mean aggregation and
+convolutional positional encodings. - Compute time token gaps in days
+from the time reference: its `timePart` and `timeInterval` for temporal
+sequence covariates, or the start day of each time window for covariates
+with explicit windows. Raise an error if neither is available. - Leave
+frozen RealMLP layers unchanged during data-dependent initialization. -
+Use the requested `sigma` in `TemporalPE` when it is not learnable. It
+was applied as exp(sigma), so the default of 1 acted as 2.72. - Add the
 trainable offsets of `PoincareEmbeddings` in the tangent space at the
 origin. For the Transformer and RealMLP they were combined with the
 mapped vectors by Mobius addition, which is defined for points inside
@@ -174,18 +202,20 @@ that are not a power of two failed. Saved models keep the slopes they
 were trained with. - Build `ResLayer` without dropout, which failed in
 `forward`. - Let the learning rate finder use the model’s own loss and
 label smoothing, as training does. It failed for RealMLP in paper mode,
-which has two outputs. - Record the hyperparameter settings given to
-[`fitEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fitEstimator.md)
-in the model design, instead of PatientLevelPrediction’s defaults.
+which has two outputs.
 
-Removed - Remove settings that no function of the package sets, and that
-could only be reached by editing the model or estimator settings by
-hand. Models fitted with the package’s own settings train and predict
-exactly as before. - Remove RealMLP’s wide branch: a linear model added
-to the network’s logit, with coefficient files to start it from,
-freezing of either part, an L1 penalty, weighting by the linear model’s
-uncertainty, and starting the whole model from a file. It is kept on the
-branch `archive/realmlp-wide-branch`. - Remove the `concat_num`,
+Removed - Remove the package’s own hyperparameter search,
+cross-validation and final fit: `gridCvDeep()`, the replay of the
+learning rate schedule in the final fit, and the training cache.
+`PatientLevelPrediction` resumes an interrupted search instead. - Remove
+settings that no function of the package sets, and that could only be
+reached by editing the model or estimator settings by hand. Models
+fitted with the package’s own settings train and predict exactly as
+before. - Remove RealMLP’s wide branch: a linear model added to the
+network’s logit, with coefficient files to start it from, freezing of
+either part, an L1 penalty, weighting by the linear model’s uncertainty,
+and starting the whole model from a file. It is kept on the branch
+`archive/realmlp-wide-branch`. - Remove the `concat_num`,
 `token_aggregation` and numerical bias options of ResNet and the MLP,
 and the `concatenate` numeric embedding mode, which only `concat_num`
 used. - Remove the optimizer parameter groups of ResNet and the MLP.
@@ -222,7 +252,18 @@ and
 [`setResNet()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setResNet.md)
 and
 [`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md)
-now default to the same models.
+now default to the same models. -
+[`fitEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fitEstimator.md).
+Use
+[`PatientLevelPrediction::fitPlp()`](https://ohdsi.github.io/PatientLevelPrediction/reference/fitPlp.html)
+or `runPlp()`, which fit the package’s models through their hooks. - The
+`hyperParamSearch`, `randomSample` and `randomSampleSeed` arguments of
+the model settings. Set the search with `hyperparameterSettings` in
+`runPlp()`. A random search given with them is still drawn when the
+settings are created. - The `trainValidationSplit` argument of
+[`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md),
+which is ignored. Use
+`createHyperparameterSettings(validation = "trainValidation")`.
 
 Runtime and compatibility - Require Python 3.11 or newer. Python 3.10
 reached end-of-life in October 2026, and duckdb 2.0.0 requires Python

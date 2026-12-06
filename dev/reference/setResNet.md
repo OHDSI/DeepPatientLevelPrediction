@@ -14,8 +14,8 @@ setResNet(
   sizeEmbedding = 256,
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-06, device =
     "cpu", batchSize = 1024, epochs = 50, seed = NULL),
-  hyperParamSearch = "random",
-  randomSample = 100,
+  hyperParamSearch = NULL,
+  randomSample = NULL,
   randomSampleSeed = NULL
 )
 ```
@@ -53,18 +53,12 @@ setResNet(
   Estimator settings created by
   [`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md).
 
-- hyperParamSearch:
+- hyperParamSearch, randomSample, randomSampleSeed:
 
-  Hyperparameter-search strategy, either `"random"` or `"grid"`.
-
-- randomSample:
-
-  Number of combinations sampled when `hyperParamSearch = "random"`. If
-  there are fewer combinations, each is used once.
-
-- randomSampleSeed:
-
-  Random seed used when sampling combinations.
+  Deprecated. Set the search with
+  `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()`
+  in `runPlp()`. A random search given with these is still drawn from
+  the combinations when the settings are created.
 
 ## Value
 
@@ -76,8 +70,10 @@ The architecture is based on [Gorishniy et al.
 (2021)](https://arxiv.org/abs/2106.11959).
 
 The defaults define one model, selected for patient-level prediction
-tasks. To search hyperparameters, give several values; the example shows
-the search space that the package used to search by default.
+tasks. To search hyperparameters, give several values;
+`PatientLevelPrediction` searches them as its hyperparameter settings
+say. The example shows the search space that the package used to search
+by default.
 
 ## Examples
 
@@ -85,7 +81,7 @@ the search space that the package used to search by default.
 # one model, with the default hyperparameters
 resnetSettings <- setResNet()
 
-# a random search over 100 of the 154,880 combinations of this space
+# a search space of 154,880 combinations
 resnetSearch <- setResNet(
   numLayers = 1:8,
   sizeHidden = 2^(6:10),
@@ -98,9 +94,12 @@ resnetSearch <- setResNet(
     weightDecay = c(1e-6, 1e-3),
     batchSize = 1024,
     epochs = 30
-  ),
-  hyperParamSearch = "random",
-  randomSample = 100,
-  randomSampleSeed = 42
+  )
 )
+#> Warning: These settings define 154,880 hyperparameter combinations. PatientLevelPrediction's default grid search fits every one of them; for a random search use `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = )` in `runPlp()`.
+# fit a random search of 100 of its combinations with
+# PatientLevelPrediction::runPlp(..., hyperparameterSettings =
+#   PatientLevelPrediction::createHyperparameterSettings(
+#     search = "random", sampleSize = 100, randomSeed = 42
+#   ))
 ```
