@@ -13,10 +13,10 @@ loadSavedModel <- function(modelDirectory) {
   copy <- file.path(withr::local_tempdir(.local_envir = parent.frame()), basename(modelDirectory))
   dir.create(copy)
   file.copy(list.files(modelDirectory, full.names = TRUE), copy, recursive = TRUE)
-  file.rename(
-    file.path(copy, "model", "DeepEstimatorModel.pt.bin"),
-    file.path(copy, "model", "DeepEstimatorModel.pt")
-  )
+  binFiles <- list.files(file.path(copy, "model"), pattern = "\\.pt\\.bin$", full.names = TRUE)
+  if (length(binFiles) > 0) {
+    file.rename(binFiles, sub("\\.bin$", "", binFiles))
+  }
   PatientLevelPrediction::loadPlpModel(copy)
 }
 

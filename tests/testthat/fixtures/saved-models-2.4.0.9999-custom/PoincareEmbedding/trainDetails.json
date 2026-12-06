@@ -1,0 +1,51 @@
+{
+  "analysisId": "PoincareEmbedding",
+  "analysisSource": "",
+  "developmentDatabase": "CDM_NAME",
+  "developmentDatabaseSchema": "CDM_SCHEMA",
+  "attrition": {
+    "outcomeId": [3, 3, 3, 3],
+    "description": ["Simulated data", "Initial plpData cohort or population", "No prior outcome", "Removing non-outcome subjects with insufficient time at risk (if any)"],
+    "targetCount": [200, 200, 200, 199],
+    "uniquePeople": [200, 200, 200, 199],
+    "outcomes": [99, 99, 99, 99],
+    "attr_class": "data.frame",
+    "attr_row.names": [1, 2, 3, 4]
+  },
+  "trainingTime": "1.50334024429321 secs",
+  "trainingDate": "2026-12-06",
+  "modelName": "MultiLayerPerceptron",
+  "finalModelParameters": {
+    "numLayers": 1,
+    "sizeHidden": 8,
+    "dropout": 0,
+    "sizeEmbedding": 8
+  },
+  "hyperParamSearch": [
+    {
+      "metric": "AUC",
+      "param": {
+        "numLayers": 1,
+        "sizeHidden": 8,
+        "dropout": 0,
+        "sizeEmbedding": 8
+      },
+      "cvPerformance": 0.42,
+      "cvPerformancePerFold": [0.3726, 0.4675],
+      "error": null,
+      "hyperSummary": {
+        "metric": ["AUC", "AUC", "AUC"],
+        "fold": ["CV", "Fold1", "Fold2"],
+        "value": [0.42, 0.3726, 0.4675],
+        "numLayers": [1, 1, 1],
+        "sizeHidden": [8, 8, 8],
+        "dropout": [0, 0, 0],
+        "sizeEmbedding": [8, 8, 8],
+        "attr_class": "data.frame",
+        "attr_row.names": [1, 2, 3]
+      },
+      "foldIds": [1, 2],
+      "seconds": [0.039, 0.0257]
+    }
+  ]
+}
