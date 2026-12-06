@@ -23,10 +23,9 @@
 #' A string
 #'
 camelCaseToSnakeCase <- function(string) {
-  string <- gsub("([A-Z])", "_\\1", string)
-  string <- tolower(string)
-  string <- gsub("([a-z])([0-9])", "\\1_\\2", string)
-  return(string)
+  string <- gsub("([A-Z]+)([A-Z][a-z])", "\\1_\\2", string)
+  string <- gsub("([a-z0-9])([A-Z])", "\\1_\\2", string)
+  tolower(string)
 }
 
 #' Convert a camel case string to snake case

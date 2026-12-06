@@ -400,3 +400,13 @@ test_that("the check helpers reject a vector with any value out of range", {
     fixed = TRUE
   )
 })
+
+test_that("camelCaseToSnakeCase handles acronyms, digits, and snake_case inputs", {
+  expect_equal(camelCaseToSnakeCase("findLR"), "find_lr")
+  expect_equal(camelCaseToSnakeCase("minLR"), "min_lr")
+  expect_equal(camelCaseToSnakeCase("beta2"), "beta2")
+  expect_equal(camelCaseToSnakeCase("l1WideLambda"), "l1_wide_lambda")
+  expect_equal(camelCaseToSnakeCase("useEarlyStopping"), "use_early_stopping")
+  expect_equal(camelCaseToSnakeCase("batchSize"), "batch_size")
+  expect_equal(camelCaseToSnakeCase("max_sequence_length"), "max_sequence_length")
+})

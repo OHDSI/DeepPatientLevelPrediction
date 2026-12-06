@@ -36,13 +36,13 @@ modelParams <- list(
 )
 Estimator <- importModule("Estimator")$Estimator
 estimatorSettings <- list(
-  learningRate = 3e-4,
-  weightDecay = 1e-6,
+  learning_rate = 3e-4,
+  weight_decay = 1e-6,
   device = "cpu",
   batch_size = 4,
   epochs = 1,
   seed = 32,
-  find_l_r = FALSE,
+  find_lr = FALSE,
   accumulation_steps = NULL,
   optimizer = torch$optim$AdamW,
   criterion = torch$nn$BCEWithLogitsLoss
