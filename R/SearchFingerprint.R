@@ -54,13 +54,30 @@ fingerprintDeepData <- function(dataMatrix, labels, settings) {
 
 # Files read during training, identified by their contents
 describeInputFiles <- function(estimatorSettings) {
-  paths <- c(
+  rawPaths <- c(
     estimatorSettings$finetuneModelPath,
     estimatorSettings$initStrategy$embeddingFile
   )
+  paths <- unlist(lapply(rawPaths, function(path) {
+    if (dir.exists(path)) {
+      artifacts <- modelArtifactFiles(path)
+      if (length(artifacts) > 0) artifacts else path
+    } else {
+      path
+    }
+  }), use.names = FALSE)
+  if (length(paths) == 0) {
+    return(character(0))
+  }
   vapply(
     paths,
-    function(path) if (file.exists(path)) rlang::hash_file(path) else NA_character_,
+    function(path) {
+      if (file.exists(path) && !dir.exists(path)) {
+        rlang::hash_file(path)
+      } else {
+        NA_character_
+      }
+    },
     character(1),
     USE.NAMES = FALSE
   )

@@ -364,6 +364,26 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
       attr(modelSettings$param, "temporalSettings")
   )
 
+  predictor <- NULL
+  temporalSettings <- settings$temporalSettings
+  if (is.character(plpModel$model)) {
+    path <- system.file("python", package = "DeepPatientLevelPrediction")
+    device <- settings$estimatorSettings$device
+    if (inherits(device, "delayed") || is.function(device)) {
+      device <- device()
+    }
+    fallbackModelType <- modelSettings$settings$modelClass %||%
+      modelSettings$modelType
+    predictor <- reticulate::import_from_path("Predictor", path = path)$Predictor$load(
+      plpModel$model,
+      device = device,
+      fallback_model_type = fallbackModelType
+    )
+    if (!isTRUE(predictor$is_legacy)) {
+      temporalSettings <- predictor$temporal_settings
+    }
+  }
+
   if (!is.null(plpModel$covariateImportance)) {
     # this means that the model finished training since only in the end
     # covariateImportance is added
@@ -375,34 +395,15 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
     )
     data <- createDataset(mappedData,
       plpModel = plpModel,
-      temporalSettings = settings$temporalSettings,
+      temporalSettings = temporalSettings,
       numRows = nrow(cohort)
     )
   }
 
   # get predictions
   prediction <- cohort
-  if (is.character(plpModel$model)) {
-    model <- torch$load(
-      file.path(plpModel$model, "DeepEstimatorModel.pt"),
-      map_location = "cpu",
-      weights_only = FALSE
-    )
-    if (is.null(model$model_parameters$model_type)) {
-      # for backwards compatibility
-      model$model_parameters$model_type <- modelSettings$modelType
-    }
-    model$estimator_settings$device <- settings$estimatorSettings$device
-    modelParameters <- snakeCaseToCamelCaseNames(model$model_parameters)
-    estimatorSettings <- snakeCaseToCamelCaseNames(model$estimator_settings)
-    parameters <- list(
-      modelParameters = modelParameters,
-      estimatorSettings = estimatorSettings
-    )
-    estimator <-
-      createEstimator(parameters = parameters)
-    estimator$model$load_state_dict(model$model_state_dict)
-    predictions <- estimator$predict_proba(data)
+  if (!is.null(predictor)) {
+    predictions <- predictor$predict_proba(data)
   } else {
     predictions <- plpModel$model$predict_proba(data)
   }
@@ -448,10 +449,9 @@ evalEstimatorSettings <- function(estimatorSettings) {
 
 createEstimator <- function(parameters) {
   path <- system.file("python", package = "DeepPatientLevelPrediction")
-  model <- reticulate::import_from_path(
-    parameters$modelParameters$modelType,
-    path = path
-  )[[parameters$modelParameters$modelType]]
+  model <- reticulate::import_from_path("Predictor", path = path)$resolve_model_class(
+    parameters$modelParameters$modelType
+  )
 
   estimator <- reticulate::import_from_path("Estimator", path = path)$Estimator
 
@@ -465,6 +465,11 @@ createEstimator <- function(parameters) {
   parameters$estimatorSettings$init_strategy <- snakeCaseNamesDeep(
     parameters$estimatorSettings$init_strategy
   )
+  if (!is.null(parameters$estimatorSettings$temporal_settings)) {
+    parameters$estimatorSettings$temporal_settings <- snakeCaseNamesDeep(
+      parameters$estimatorSettings$temporal_settings
+    )
+  }
   parameters$estimatorSettings <- evalEstimatorSettings(
     parameters$estimatorSettings
   )

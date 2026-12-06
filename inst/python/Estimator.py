@@ -4,7 +4,6 @@
 import copy
 import math
 import time
-import pathlib
 import inspect
 import os
 import random
@@ -15,6 +14,7 @@ from torch.utils.data import DataLoader, BatchSampler, RandomSampler, Sequential
 from tqdm import tqdm
 
 from InitStrategy import create_init_strategy
+from Predictor import batch_to_device, predict_proba as run_predict_proba, save_model
 from schedules import get_schedule
 try:
     import numpy as np
@@ -45,6 +45,7 @@ class Estimator:
 
         init_strategy = create_init_strategy(parameters["estimator_settings"].get("init_strategy"))
         self.model = init_strategy.initialize(model, parameters)
+        self.model_spec = getattr(init_strategy, "resolved_spec", None)
 
         self.model_parameters = parameters["model_parameters"]
         self.estimator_settings = parameters["estimator_settings"]
@@ -529,39 +530,22 @@ class Estimator:
             sub_batches = [batch]
         return sub_batches
 
-    def save(self, path, name):
-        save_path = pathlib.Path(path).joinpath(name)
-        out = dict(
-            model_state_dict=self.model.state_dict(),
-            model_parameters=self.model_parameters,
-            estimator_settings=self.estimator_settings,
-            epoch=self.epochs,
+    def save(self, path, name=None):
+        return save_model(
+            path=path,
+            model=self.model,
+            model_spec=self.model_spec,
+            device=self.device,
+            batch_size=self.sub_batch_size,
         )
-        torch.save(out, f=save_path)
-        return save_path
 
     def predict_proba(self, dataset):
-        dataloader = DataLoader(
+        return run_predict_proba(
+            model=self.model,
             dataset=dataset,
-            batch_size=None,
-            sampler=BatchSampler(
-                sampler=SequentialSampler(dataset),
-                batch_size=self.batch_size,
-                drop_last=False,
-            ),
-            pin_memory=True,
+            batch_size=self.sub_batch_size,
+            device=self.device,
         )
-        with torch.no_grad():
-            predictions = list()
-            self.model.eval()
-            for batch in tqdm(dataloader):
-                split_batch = self.split_batch(batch)
-                for sub_batch in split_batch:
-                    sub_batch = batch_to_device(sub_batch, device=self.device)
-                    pred = self.model(sub_batch[0])
-                    predictions.append(self._prediction_proba(pred))
-            predictions = torch.concat(predictions).cpu().numpy()
-        return predictions
 
     def predict(self, dataset, threshold=None):
         predictions = self.predict_proba(dataset)
@@ -631,30 +615,6 @@ class EarlyStopping:
             self.counter = 0
             self.improved = True
         self.previous_score = score
-
-
-def batch_to_device(batch, device="cpu"):
-    if torch.is_tensor(batch):
-        batch = batch.to(device=device, non_blocking=True)
-    else:
-        for ix, b in enumerate(batch):
-            if isinstance(b, str):
-                key = b
-                b = batch[b]
-            else:
-                key = None
-            if b is None:
-                continue
-            if torch.is_tensor(b):
-                b_out = b.to(device=device, non_blocking=True)
-            else:
-                b_out = batch_to_device(b, device)
-            if b_out is not None:
-                if key is not None:
-                    batch[key] = b_out
-                else:
-                    batch[ix] = b_out
-    return batch
 
 
 def compute_auc(y_true, y_pred):

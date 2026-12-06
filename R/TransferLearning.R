@@ -103,31 +103,48 @@ setFinetuner <- function(modelPath,
     stop(paste0("supplied modelPath does not exist, you supplied: modelPath = ",
                 modelPath))
   }
-  # TODO check if it's a valid path to a plpModel
-  if (!dir.exists(file.path(modelPath, "model"))) {
+  modelDir <- file.path(modelPath, "model")
+  if (!dir.exists(modelDir)) {
     stop(paste0("supplied modelPath does not contain a model directory, you supplied: modelPath = ",
                 modelPath))
   }
-  if (!file.exists(file.path(modelPath, "model", "DeepEstimatorModel.pt"))) {
+  if (length(modelArtifactFiles(modelDir)) == 0) {
     stop(paste0("supplied modelPath does not contain a model file, you supplied: modelPath = ",
                 modelPath))
   }
-  
+
   plpModel <- PatientLevelPrediction::loadPlpModel(modelPath)
-  estimatorSettings$finetuneModelPath <-
-    normalizePath(file.path(plpModel$model, "DeepEstimatorModel.pt"))
-  # models saved before the settings were in PatientLevelPrediction's layout
-  # name their class in modelType
-  modelClass <- plpModel$modelDesign$modelSettings$settings$modelClass %||%
-    plpModel$modelDesign$modelSettings$modelType
+  estimatorSettings$finetuneModelPath <- normalizePath(plpModel$model)
+
+  metadataPath <- file.path(plpModel$model, "metadata.json")
+  if (file.exists(metadataPath)) {
+    metadata <- jsonlite::fromJSON(metadataPath, simplifyVector = FALSE)
+    modelClass <- metadata$model_class
+    temporalSettings <- if (!is.null(metadata$temporal_settings)) {
+      snakeCaseToCamelCaseNames(metadata$temporal_settings)
+    }
+  } else {
+    # models saved before the settings were in PatientLevelPrediction's layout
+    # name their class in modelType
+    modelClass <- plpModel$modelDesign$modelSettings$settings$modelClass %||%
+      plpModel$modelDesign$modelSettings$modelType
+    temporalSettings <- temporalDatasetSettings(
+      plpModel$modelDesign$modelSettings$settings$temporalSettings %||%
+        attr(plpModel$modelDesign$modelSettings$param, "temporalSettings")
+    )
+  }
 
   estimatorSettings$initStrategy <- list(name = "finetune")
 
+  extraSettings <- list(sourceModelPath = normalizePath(modelPath))
+  if (!is.null(temporalSettings)) {
+    extraSettings$temporalSettings <- temporalSettings
+  }
   createDeepModelSettings(
     modelClass = modelClass,
     paramGrid = list(modelPath = modelPath),
     estimatorSettings = estimatorSettings,
     # the fine-tuned model keeps the columns of the model it starts from
-    settings = list(sourceModelPath = normalizePath(modelPath))
+    settings = extraSettings
   )
 }

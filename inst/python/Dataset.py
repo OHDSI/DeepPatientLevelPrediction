@@ -280,17 +280,35 @@ class DBReader:
 class FeatureInfo(object):
     def __init__(
         self,
-        data_reference: pl.DataFrame,
+        data_reference: Optional[pl.DataFrame] = None,
         time_reference: Optional[pl.DataFrame] = None,
+        *,
+        vocabulary_size: Optional[int] = None,
+        numerical_feature_ids: Optional[list[int]] = None,
+        max_time_id: Optional[int] = None,
     ):
         self.data_reference = data_reference
         self.time_reference = time_reference
-        self.max_time_id = None
+        self.max_time_id = max_time_id
+        self._vocabulary_size = (
+            None if vocabulary_size is None else int(vocabulary_size)
+        )
+        self._numerical_feature_ids = (
+            None
+            if numerical_feature_ids is None
+            else [int(i) for i in numerical_feature_ids]
+        )
 
     def get_vocabulary_size(self) -> int:
+        vocab_size = getattr(self, "_vocabulary_size", None)
+        if vocab_size is not None:
+            return vocab_size
         return int(self.data_reference.select("columnId").max().item())
 
     def get_numerical_feature_ids(self) -> torch.Tensor:
+        num_ids = getattr(self, "_numerical_feature_ids", None)
+        if num_ids is not None:
+            return torch.tensor(num_ids, dtype=torch.long)
         return (
             self.data_reference.filter(pl.col("isBinary") == "N")
             .select("columnId")
@@ -304,6 +322,29 @@ class FeatureInfo(object):
 
     def set_max_time_id(self, max_time_id: int):
         self.max_time_id = max_time_id
+
+    def to_dict(self) -> dict:
+        return {
+            "vocabulary_size": int(self.get_vocabulary_size()),
+            "numerical_feature_ids": [
+                int(i) for i in self.get_numerical_feature_ids().tolist()
+            ],
+            "max_time_id": (
+                None if self.max_time_id is None else int(self.max_time_id)
+            ),
+        }
+
+    @classmethod
+    def from_dict(cls, spec: dict) -> "FeatureInfo":
+        return cls(
+            data_reference=None,
+            time_reference=None,
+            vocabulary_size=int(spec["vocabulary_size"]),
+            numerical_feature_ids=[int(i) for i in spec["numerical_feature_ids"]],
+            max_time_id=(
+                None if spec.get("max_time_id") is None else int(spec["max_time_id"])
+            ),
+        )
 
 
 def read_data(

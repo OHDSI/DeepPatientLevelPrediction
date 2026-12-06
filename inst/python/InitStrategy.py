@@ -8,7 +8,7 @@ import torch
 import polars as pl
 
 from CustomEmbeddings import CustomEmbeddings, PoincareEmbeddings
-from PositionalEncodings import create_positional_encoding_module
+from Predictor import build_model_spec, load_model
 
 
 class InitStrategy(ABC):
@@ -19,34 +19,36 @@ class InitStrategy(ABC):
 
 class DefaultInitStrategy(InitStrategy):
     def initialize(self, model, parameters):
-        if "positional_encoding" in parameters["model_parameters"]:
-            parameters["model_parameters"]["pe_module"] = (
-                create_positional_encoding_module(parameters["model_parameters"])
-            )
-        return model(**parameters["model_parameters"])
+        model_instance = model(**parameters["model_parameters"])
+        model_class = parameters["model_parameters"].get(
+            "model_type", getattr(model_instance, "name", type(model_instance).__name__)
+        )
+        self.resolved_spec = build_model_spec(
+            model_class=model_class,
+            model_parameters=parameters["model_parameters"],
+            model_instance=model_instance,
+            temporal_settings=parameters["estimator_settings"].get("temporal_settings"),
+        )
+        return model_instance
 
 
 class FinetuneInitStrategy(InitStrategy):
     def initialize(self, model, parameters):
         path = parameters["estimator_settings"]["finetune_model_path"]
-        # weights only false because seralizing lazyframe doesn't work
-        # TODO fix
-        fitted_estimator = torch.load(path, map_location="cpu", weights_only=False)
-        # Build the network the way the fitted model was built, for example with
-        # its custom embeddings, so that its weights fit.
-        fitted_settings = fitted_estimator["estimator_settings"]
-        fitted_strategy = create_init_strategy(fitted_settings.get("init_strategy"))
-        model_instance = fitted_strategy.initialize(
-            model,
-            {
-                "model_parameters": fitted_estimator["model_parameters"],
-                "estimator_settings": fitted_settings,
-            },
-        )
-        model_instance.load_state_dict(fitted_estimator["model_state_dict"])
+        model_instance, source_spec = load_model(path)
         for param in model_instance.parameters():
             param.requires_grad = False
         model_instance.reset_head()
+        temporal_settings = source_spec.get("temporal_settings")
+        if temporal_settings is None:
+            temporal_settings = parameters["estimator_settings"].get("temporal_settings")
+        self.resolved_spec = {
+            "model_class": source_spec["model_class"],
+            "model_kwargs": source_spec["model_kwargs"],
+            "feature_info": source_spec["feature_info"],
+            "custom_embedding": source_spec["custom_embedding"],
+            "temporal_settings": temporal_settings,
+        }
         return model_instance
 
 
@@ -144,6 +146,15 @@ class CustomEmbeddingInitStrategy(InitStrategy):
             custom_indices=custom_indices,
             freeze=self.freeze,
             **extra,
+        )
+        model_class = parameters["model_parameters"].get(
+            "model_type", getattr(model, "name", type(model).__name__)
+        )
+        self.resolved_spec = build_model_spec(
+            model_class=model_class,
+            model_parameters=parameters["model_parameters"],
+            model_instance=model,
+            temporal_settings=parameters["estimator_settings"].get("temporal_settings"),
         )
         return model
 
