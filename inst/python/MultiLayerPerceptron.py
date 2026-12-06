@@ -3,11 +3,12 @@
 
 from torch import nn
 
+from BaseModel import BaseModel, mean_pool_tokens
 from Dataset import FeatureInfo
 from Embeddings import Embedding
 
 
-class MultiLayerPerceptron(nn.Module):
+class MultiLayerPerceptron(BaseModel):
     def __init__(
         self,
         feature_info: FeatureInfo,
@@ -68,8 +69,7 @@ class MultiLayerPerceptron(nn.Module):
 
     def _aggregate_tokens(self, tokens, feature_ids):
         """The mean of the tokens of each patient, leaving out the padding."""
-        lengths = (feature_ids != 0).sum(dim=1, keepdim=True).clamp_min(1)
-        return tokens.sum(dim=1) / lengths.to(dtype=tokens.dtype)
+        return mean_pool_tokens(tokens, feature_ids)
 
     def set_dropout(self, p: float):
         for layer in self.layers:

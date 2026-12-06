@@ -7,6 +7,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from BaseModel import BaseModel
 from Embeddings import ClassToken, Embedding
 from Dataset import FeatureInfo
 from PositionalEncodings import (
@@ -26,7 +27,7 @@ class ReGLU(nn.Module):
         return reglu(x)
 
 
-class Transformer(nn.Module):
+class Transformer(BaseModel):
     def __init__(
         self,
         feature_info: FeatureInfo,
@@ -142,9 +143,11 @@ class TransformerBlock(nn.Module):
         activation: Type[nn.Module] = ReGLU,
         skip_attn_norm: bool = False,
         only_class_token: bool = False,
-        pe_module: PositionalEncoding = NoPositionalEncoding(),
+        pe_module: Optional[PositionalEncoding] = None,
     ):
         super(TransformerBlock, self).__init__()
+        if pe_module is None:
+            pe_module = NoPositionalEncoding()
         if skip_attn_norm:
             self.attn_norm = nn.Identity()
         else:
@@ -159,7 +162,9 @@ class TransformerBlock(nn.Module):
         self.mask_selector = (lambda m: m[:, :1]) if only_class_token else (lambda m: m)
 
         self.only_class_token = only_class_token
-        AttentionModuleClass = pe_module.get_attention_module_class()
+        AttentionModuleClass = (
+            pe_module.get_attention_module_class() or MultiHeadAttention
+        )
 
         self.attn = AttentionModuleClass(
             dim_token=dim_token,
@@ -258,9 +263,11 @@ class MultiHeadAttention(nn.Module):
         dim_token: int,
         nheads: int,
         dropout_p: float = 0.0,
-        pe_module: PositionalEncoding = NoPositionalEncoding(),
+        pe_module: Optional[PositionalEncoding] = None,
     ):
         super().__init__()
+        if pe_module is None:
+            pe_module = NoPositionalEncoding()
         self.nheads = nheads
         self.dropout_p = dropout_p
         self.in_proj = nn.Linear(dim_token, 3 * dim_token)
