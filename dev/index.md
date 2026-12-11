@@ -1,7 +1,7 @@
 # DeepPatientLevelPrediction
 
 [![Build
-Status](https://github.com/OHDSI/DeepPatientLevelPrediction/workflows/R-CMD-check/badge.svg)](https://github.com/OHDSI/DeepPatientLevelPrediction/actions?query=workflow%3AR-CMD-check?branch=main)
+Status](https://github.com/OHDSI/DeepPatientLevelPrediction/actions/workflows/R_CDM_check_hades.yaml/badge.svg)](https://github.com/OHDSI/DeepPatientLevelPrediction/actions/workflows/R_CDM_check_hades.yaml)
 [![codecov.io](https://codecov.io/github/OHDSI/DeepPatientLevelPrediction/coverage.svg?branch=main)](https://app.codecov.io/github/OHDSI/DeepPatientLevelPrediction?branch=main)
 
 # Introduction
@@ -44,13 +44,13 @@ model development.
 # Getting Started
 
 - To install the package, read the [package installation
-  guide](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/vignettes/Installing.Rmd).
+  guide](https://ohdsi.github.io/DeepPatientLevelPrediction/articles/Installing.html).
 - Python requirements are declared to `reticulate` when the package
   loads and resolved on first Python use. Advanced users can point
   `RETICULATE_PYTHON` at a prebuilt environment for offline or
   controlled deployments.
 - Please read the main vignette for the package: [Building Deep Learning
-  Models](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/vignettes/BuildingDeepModels.Rmd)
+  Models](https://ohdsi.github.io/DeepPatientLevelPrediction/articles/BuildingDeepModels.html)
 
 # User Documentation
 
