@@ -4,7 +4,7 @@
 # a failure means that models users saved with that version would break.
 
 savedModelVersions <- Filter(
-  function(path) startsWith(basename(path), "saved-models-"),
+  function(path) grepl("^v[0-9]", basename(path)),
   list.dirs(test_path("fixtures"), recursive = FALSE)
 )
 

@@ -16,8 +16,10 @@ library(DeepPatientLevelPrediction)
 sys.source("tests/testthat/helper-mock.R", envir = environment())
 sys.source("tests/testthat/helper-fixtures.R", envir = environment())
 
+# Keep directory names short so tarball paths stay <= 100 bytes (CRAN portable
+# file names check).
 version <- as.character(utils::packageVersion("DeepPatientLevelPrediction"))
-root <- file.path("tests/testthat/fixtures", paste0("saved-models-", version))
+root <- file.path("tests/testthat/fixtures", paste0("v", version))
 if (dir.exists(root)) {
   stop(
     "Fixture directory already exists: ", root,
@@ -39,20 +41,19 @@ realMlp <- setRealMLP(numLayers = 1, sizeHidden = 8, dropout = 0, sizeEmbedding 
 realMlp$settings$estimatorSettings$epochs <- 1L
 realMlp$settings$estimatorSettings$batchSize <- 64L
 models <- list(
-  ResNet = setResNet(
+  resnet = setResNet(
     numLayers = 1, sizeHidden = 8, hiddenFactor = 1, residualDropout = 0,
-    hiddenDropout = 0, sizeEmbedding = 8, estimatorSettings = quickEstimator(),
-    randomSample = 1
+    hiddenDropout = 0, sizeEmbedding = 8, estimatorSettings = quickEstimator()
   ),
-  MultiLayerPerceptron = setMultiLayerPerceptron(
+  mlp = setMultiLayerPerceptron(
     numLayers = 1, sizeHidden = 8, dropout = 0, sizeEmbedding = 8,
-    estimatorSettings = quickEstimator(), randomSample = 1
+    estimatorSettings = quickEstimator()
   ),
-  Transformer = setTransformer(
+  transformer = setTransformer(
     numBlocks = 1, dimToken = 8, dimOut = 1, numHeads = 2, attDropout = 0,
     ffnDropout = 0, dimHidden = 16, estimatorSettings = quickEstimator()
   ),
-  RealMLP = realMlp
+  realmlp = realMlp
 )
 for (name in names(models)) {
   analysisPath <- tempfile(name)

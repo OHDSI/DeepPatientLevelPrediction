@@ -383,7 +383,7 @@ warning_msgs = [str(w.message) for w in caught]
 
   # Legacy checkpoint with _orig_mod. prefix and legacy fine-tuned checkpoint
   legacyFixture <- test_path(
-    "fixtures", "saved-models-2.4.0.9999", "ResNet", "model", "DeepEstimatorModel.pt.bin"
+    "fixtures", "v24", "resnet", "model", "DeepEstimatorModel.pt.bin"
   )
   legacyDir <- withr::local_tempdir()
   srcLegacy <- file.path(legacyDir, "source.pt")
@@ -415,13 +415,13 @@ torch.save(ft_ckpt, %s)
 ", pyQuote(srcLegacy), pyQuote(legacyDir), pyQuote(srcLegacy), pyQuote(ftLegacy)))
 
   fixtureData <- PatientLevelPrediction::loadPlpData(
-    test_path("fixtures", "saved-models-2.4.0.9999", "plpData")
+    test_path("fixtures", "v24", "plpData")
   )
   fixturePop <- PatientLevelPrediction::createStudyPopulation(
     fixtureData, outcomeId = 3, populationSettings = simulatedPopulationSettings()
   )
   baseModel <- PatientLevelPrediction::loadPlpModel(
-    test_path("fixtures", "saved-models-2.4.0.9999", "ResNet")
+    test_path("fixtures", "v24", "resnet")
   )
   mapped <- PatientLevelPrediction::MapIds(
     fixtureData$covariateData,
