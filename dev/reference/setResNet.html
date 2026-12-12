@@ -57,10 +57,7 @@
 <span>  hiddenDropout <span class="op">=</span> <span class="fl">0.4</span>,</span>
 <span>  sizeEmbedding <span class="op">=</span> <span class="fl">256</span>,</span>
 <span>  estimatorSettings <span class="op">=</span> <span class="fu"><a href="setEstimator.html">setEstimator</a></span><span class="op">(</span>learningRate <span class="op">=</span> <span class="st">"auto"</span>, weightDecay <span class="op">=</span> <span class="fl">1e-06</span>, device <span class="op">=</span></span>
-<span>    <span class="st">"cpu"</span>, batchSize <span class="op">=</span> <span class="fl">1024</span>, epochs <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span>,</span>
-<span>  hyperParamSearch <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  randomSample <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  randomSampleSeed <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>    <span class="st">"cpu"</span>, batchSize <span class="op">=</span> <span class="fl">1024</span>, epochs <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -98,26 +95,24 @@ each residual layer.</p></dd>
 <dt id="arg-estimatorsettings">estimatorSettings<a class="anchor" aria-label="anchor" href="#arg-estimatorsettings"></a></dt>
 <dd><p>Estimator settings created by <code><a href="setEstimator.html">setEstimator()</a></code>.</p></dd>
 
-
-<dt id="arg-hyperparamsearch-randomsample-randomsampleseed">hyperParamSearch, randomSample, randomSampleSeed<a class="anchor" aria-label="anchor" href="#arg-hyperparamsearch-randomsample-randomsampleseed"></a></dt>
-<dd><p>Deprecated. Set the
-search with <code>hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()</code> in <code>runPlp()</code>. A
-random search given with these is still drawn from the combinations when
-the settings are created.</p></dd>
-
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A <code>modelSettings</code> object for use with <code>PatientLevelPrediction</code>.</p>
+    <p>A <code>modelSettings</code> S3 list for use with <code>PatientLevelPrediction</code>,
+containing <code>param</code> (the hyperparameter grid) and <code>settings</code> (the model
+class, estimator settings, and <code>PatientLevelPrediction</code> interface hooks).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The architecture is based on
-<a href="https://arxiv.org/abs/2106.11959" class="external-link">Gorishniy et al. (2021)</a>.</p>
-<p>The defaults define one model, selected for patient-level prediction tasks.
+    <p>The defaults define one model, selected for patient-level prediction tasks.
 To search hyperparameters, give several values; <code>PatientLevelPrediction</code>
-searches them as its hyperparameter settings say. The example shows the
-search space that the package used to search by default.</p>
+searches them according to its <code>hyperparameterSettings</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep
+Learning Models for Tabular Data. <a href="https://doi.org/10.48550/arXiv.2106.11959" class="external-link">doi:10.48550/arXiv.2106.11959</a>
+.</p>
     </div>
 
     <div class="section level2">
@@ -125,14 +120,14 @@ search space that the package used to search by default.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># one model, with the default hyperparameters</span></span></span>
 <span class="r-in"><span><span class="va">resnetSettings</span> <span class="op">&lt;-</span> <span class="fu">setResNet</span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># a search space of 154,880 combinations</span></span></span>
+<span class="r-in"><span><span class="co"># a hyperparameter search space (use random search in runPlp() for larger grids)</span></span></span>
 <span class="r-in"><span><span class="va">resnetSearch</span> <span class="op">&lt;-</span> <span class="fu">setResNet</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  numLayers <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">8</span>,</span></span>
-<span class="r-in"><span>  sizeHidden <span class="op">=</span> <span class="fl">2</span><span class="op">^</span><span class="op">(</span><span class="fl">6</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  hiddenFactor <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">4</span>,</span></span>
-<span class="r-in"><span>  residualDropout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, <span class="fl">0.05</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  hiddenDropout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, <span class="fl">0.05</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  sizeEmbedding <span class="op">=</span> <span class="fl">2</span><span class="op">^</span><span class="op">(</span><span class="fl">6</span><span class="op">:</span><span class="fl">9</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  numLayers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">6</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  sizeHidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">128</span>, <span class="fl">256</span>, <span class="fl">512</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  hiddenFactor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  residualDropout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.2</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  hiddenDropout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.4</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  sizeEmbedding <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">128</span>, <span class="fl">256</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  estimatorSettings <span class="op">=</span> <span class="fu"><a href="setEstimator.html">setEstimator</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>    learningRate <span class="op">=</span> <span class="st">"auto"</span>,</span></span>
 <span class="r-in"><span>    weightDecay <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1e-6</span>, <span class="fl">1e-3</span><span class="op">)</span>,</span></span>
@@ -140,11 +135,10 @@ search space that the package used to search by default.</p>
 <span class="r-in"><span>    epochs <span class="op">=</span> <span class="fl">30</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>These settings define 154,880 hyperparameter combinations. PatientLevelPrediction's default grid search fits every one of them; for a random search use `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = )` in `runPlp()`.</span>
-<span class="r-in"><span><span class="co"># fit a random search of 100 of its combinations with</span></span></span>
+<span class="r-in"><span><span class="co"># fit a random search of its combinations with</span></span></span>
 <span class="r-in"><span><span class="co"># PatientLevelPrediction::runPlp(..., hyperparameterSettings =</span></span></span>
 <span class="r-in"><span><span class="co">#   PatientLevelPrediction::createHyperparameterSettings(</span></span></span>
-<span class="r-in"><span><span class="co">#     search = "random", sampleSize = 100, randomSeed = 42</span></span></span>
+<span class="r-in"><span><span class="co">#     search = "random", sampleSize = 50, randomSeed = 42</span></span></span>
 <span class="r-in"><span><span class="co">#   ))</span></span></span>
 </code></pre></div>
     </div>

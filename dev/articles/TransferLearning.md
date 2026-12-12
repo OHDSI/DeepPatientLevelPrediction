@@ -136,12 +136,11 @@ plpDataTransfer <- PatientLevelPrediction::getPlpData(
 ```
 
 Now we can set up our transfer learning model development. For this we
-need to use a different modelSettings function. `setFinetuner`. We also
-need to know the path to the previously developed model. This should be
-of the form `outputDir/analysisId/plpResult/model` where outputDir is
-the directory specified when we develop our model and analysisId is the
-id we gave the analysis. In this case it is `1` and the path to the
-model is: `./output/1/plpResult/model`.
+need to use a different modelSettings function, `setFinetuner`. We also
+need to know the path to the previously developed model. This has the
+form `file.path(outputDirectory, analysisId, "plpResult", "model")`,
+where `outputDirectory` is the directory specified when we developed our
+model and `analysisId` is `"1"`.
 
 ``` r
 
@@ -213,7 +212,7 @@ citation("DeepPatientLevelPrediction")
 
     ## To cite package 'DeepPatientLevelPrediction' in publications use:
     ## 
-    ##   Fridgeirsson E, Reps J, Chan You S, Kim C, John H (2026).
+    ##   Fridgeirsson E, Reps J, You S, Kim C, John H (2026).
     ##   _DeepPatientLevelPrediction: Deep Learning for Patient-Level
     ##   Prediction_. R package version 2.4.0.9999,
     ##   <https://ohdsi.github.io/DeepPatientLevelPrediction/>.
@@ -222,7 +221,7 @@ citation("DeepPatientLevelPrediction")
     ## 
     ##   @Manual{,
     ##     title = {DeepPatientLevelPrediction: Deep Learning for Patient-Level Prediction},
-    ##     author = {Egill Fridgeirsson and Jenna Reps and Seng {Chan You} and Chungsoo Kim and Henrik John},
+    ##     author = {Egill Fridgeirsson and Jenna Reps and Seng Chan You and Chungsoo Kim and Henrik John},
     ##     year = {2026},
     ##     note = {R package version 2.4.0.9999},
     ##     url = {https://ohdsi.github.io/DeepPatientLevelPrediction/},

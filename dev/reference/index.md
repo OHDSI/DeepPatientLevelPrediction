@@ -2,24 +2,6 @@
 
 ## All functions
 
-- [`DeepPatientLevelPrediction-package`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/DeepPatientLevelPrediction.md)
-  [`DeepPatientLevelPrediction`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/DeepPatientLevelPrediction.md)
-  : DeepPatientLevelPrediction
-- [`camelCaseToSnakeCase()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/camelCaseToSnakeCase.md)
-  : Convert a camel case string to snake case
-- [`camelCaseToSnakeCaseNames()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/camelCaseToSnakeCaseNames.md)
-  : Convert the names of an object from camel case to snake case
-- [`checkFileExists()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/checkFileExists.md)
-  : helper function to check if a file exists
-- [`checkHigher()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/checkHigher.md)
-  : helper function to check that input is higher than a certain value
-- [`checkHigherEqual()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/checkHigherEqual.md)
-  : helper function to check that input is higher or equal than a
-  certain value
-- [`checkIsClass()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/checkIsClass.md)
-  : helper function to check class of input
-- [`expandComponentGrid()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/expandComponentGrid.md)
-  : Expand a Component's Hyperparameter Grid
 - [`predictDeepEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/predictDeepEstimator.md)
   : Predict with a Deep Learning Estimator
 - [`setCustomEmbeddingModel()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setCustomEmbeddingModel.md)
@@ -36,9 +18,5 @@
   : Create ResNet Settings
 - [`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md)
   : Create Transformer Settings
-- [`snakeCaseToCamelCase()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/snakeCaseToCamelCase.md)
-  : Convert a camel case string to snake case
-- [`snakeCaseToCamelCaseNames()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/snakeCaseToCamelCaseNames.md)
-  : Convert the names of an object from snake case to camel case
 - [`torch`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/torch.md)
   : PyTorch Module

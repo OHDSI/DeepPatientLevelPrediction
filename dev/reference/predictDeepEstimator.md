@@ -32,13 +32,14 @@ predictDeepEstimator(plpModel, data, cohort)
 
 ## Value
 
-A data frame containing the input cohort columns and predicted values in
-the `value` column.
+A data frame containing the input `cohort` columns with predicted
+probabilities in the `value` column and a `metaData` attribute recording
+`modelType`.
 
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+if (FALSE) { # reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch") && rlang::is_installed("FeatureExtraction")
 # Requires FeatureExtraction and the package's Python dependencies,
 # including PyTorch.
 # See vignette("Installing") for setup instructions.
@@ -102,5 +103,5 @@ Andromeda::close(splitData$Test$covariateData)
 Andromeda::close(splitData$Train$covariateData)
 Andromeda::close(plpData$covariateData)
 unlink(analysisPath, recursive = TRUE)
-} # }
+}
 ```

@@ -57,9 +57,6 @@ model development.
 Documentation can be found on the [package
 website](https://ohdsi.github.io/DeepPatientLevelPrediction/).
 
-PDF versions of the documentation are also available, as mentioned
-above.
-
 # Support
 
 - Developer questions/comments/feedback: [OHDSI

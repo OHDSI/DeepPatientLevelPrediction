@@ -67,11 +67,11 @@ selection for a deep learning estimator.</p>
 <span>  metric <span class="op">=</span> <span class="st">"auc"</span>,</span>
 <span>  accumulationSteps <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  trainValidationSplit <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  initOutputBias <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  gradClipNorm <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  deterministic <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  holdoutFraction <span class="op">=</span> <span class="fl">0.1</span></span>
+<span>  holdoutFraction <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -142,12 +142,6 @@ gradients, or a function evaluated when training begins.</p></dd>
 when this is <code>NULL</code>.</p></dd>
 
 
-<dt id="arg-trainvalidationsplit">trainValidationSplit<a class="anchor" aria-label="anchor" href="#arg-trainvalidationsplit"></a></dt>
-<dd><p>Deprecated. To score each hyperparameter
-candidate on one validation fold instead of cross-validating it, use
-<code>PatientLevelPrediction::createHyperparameterSettings(validation = "trainValidation")</code> in <code>runPlp()</code>.</p></dd>
-
-
 <dt id="arg-initoutputbias">initOutputBias<a class="anchor" aria-label="anchor" href="#arg-initoutputbias"></a></dt>
 <dd><p>Whether to start the bias of the output layer at the
 log-odds of the outcome rate in the training data, so that the first
@@ -180,10 +174,21 @@ by outcome, to choose the best epoch and to stop early. Each fit, in the
 hyperparameter search and of the final model, holds out its own rows and
 is trained on the rest.</p></dd>
 
+
+<dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
+<dd><p>Whether to print training progress and progress bars during
+fitting and learning-rate search. To also silence dataset preparation and
+prediction progress bars, set <code>options(DeepPatientLevelPrediction.verbose = FALSE)</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list of estimator settings used by the model-setting functions.</p>
+    <p>A named list of estimator settings (including <code>learningRate</code>,
+<code>weightDecay</code>, <code>batchSize</code>, <code>epochs</code>, <code>device</code>, <code>earlyStopping</code>,
+<code>compile</code>, <code>findLR</code>, <code>metric</code>, <code>accumulationSteps</code>, <code>seed</code>,
+<code>initOutputBias</code>, <code>gradClipNorm</code>, <code>deterministic</code>, <code>holdoutFraction</code>,
+<code>verbose</code>, delayed Python objects <code>optimizer</code>, <code>criterion</code>, <code>scheduler</code>,
+and <code>paramsToTune</code>) for use by the model-setting functions.</p>
     </div>
 
     <div class="section level2">

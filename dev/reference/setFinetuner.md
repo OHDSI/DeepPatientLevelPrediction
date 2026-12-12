@@ -22,12 +22,15 @@ setFinetuner(modelPath, estimatorSettings = setEstimator())
 
 ## Value
 
-A `modelSettings` object that initializes from the saved model.
+A `modelSettings` S3 list for use with `PatientLevelPrediction`,
+containing `param` (the source model path and any tuned estimator
+settings) and `settings` (the source model class, fine-tuning
+`estimatorSettings`, optional `temporalSettings`, and interface hooks).
 
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+if (FALSE) { # reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch") && rlang::is_installed("FeatureExtraction")
 # Requires FeatureExtraction and the package's Python dependencies,
 # including PyTorch.
 # See vignette("Installing") for setup instructions.
@@ -94,5 +97,5 @@ finetuneSettings$settings$modelClass
 Andromeda::close(splitData$Train$covariateData)
 Andromeda::close(plpData$covariateData)
 unlink(analysisPath, recursive = TRUE)
-} # }
+}
 ```

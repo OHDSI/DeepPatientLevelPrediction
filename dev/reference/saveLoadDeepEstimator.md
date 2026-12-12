@@ -14,4 +14,6 @@ saveLoadDeepEstimator()
 
 ## Value
 
-A list with `fileName`, `save` and `load`.
+A named list with `fileName` (`"model"`), `save` (function writing the
+model artifacts to disk), and `load` (function returning the model
+directory path).

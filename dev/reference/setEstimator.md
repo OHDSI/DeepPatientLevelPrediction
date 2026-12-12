@@ -21,11 +21,11 @@ setEstimator(
   metric = "auc",
   accumulationSteps = NULL,
   seed = NULL,
-  trainValidationSplit = NULL,
   initOutputBias = TRUE,
   gradClipNorm = NULL,
   deterministic = FALSE,
-  holdoutFraction = 0.1
+  holdoutFraction = 0.1,
+  verbose = TRUE
 )
 ```
 
@@ -92,13 +92,6 @@ setEstimator(
   Random seed used to initialize the model. A seed is generated when
   this is `NULL`.
 
-- trainValidationSplit:
-
-  Deprecated. To score each hyperparameter candidate on one validation
-  fold instead of cross-validating it, use
-  `PatientLevelPrediction::createHyperparameterSettings(validation = "trainValidation")`
-  in `runPlp()`.
-
 - initOutputBias:
 
   Whether to start the bias of the output layer at the log-odds of the
@@ -132,9 +125,21 @@ setEstimator(
   hyperparameter search and of the final model, holds out its own rows
   and is trained on the rest.
 
+- verbose:
+
+  Whether to print training progress and progress bars during fitting
+  and learning-rate search. To also silence dataset preparation and
+  prediction progress bars, set
+  `options(DeepPatientLevelPrediction.verbose = FALSE)`.
+
 ## Value
 
-A list of estimator settings used by the model-setting functions.
+A named list of estimator settings (including `learningRate`,
+`weightDecay`, `batchSize`, `epochs`, `device`, `earlyStopping`,
+`compile`, `findLR`, `metric`, `accumulationSteps`, `seed`,
+`initOutputBias`, `gradClipNorm`, `deterministic`, `holdoutFraction`,
+`verbose`, delayed Python objects `optimizer`, `criterion`, `scheduler`,
+and `paramsToTune`) for use by the model-setting functions.
 
 ## Examples
 

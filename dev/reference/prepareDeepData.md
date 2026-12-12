@@ -30,5 +30,7 @@ prepareDeepData(trainData, map = NULL, settings)
 
 ## Value
 
-A list with the dataset in `dataMatrix`, the `labels` and the covariate
-reference in `covariateRef`.
+A named list with `dataMatrix` (a `deepData` object wrapping the
+prepared PyTorch dataset), `labels` (the training cohort labels data
+frame), and `covariateRef` (the covariate reference data frame ordered
+by `columnId`).

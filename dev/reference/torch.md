@@ -12,13 +12,13 @@ An object of class `python.builtin.module`
 
 ## Value
 
-The `torch` Python module.
+The `torch` Python module (`python.builtin.module`).
 
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+if (FALSE) { # reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch")
 # Requires the Python dependencies described in vignette("Installing").
 torch$randn(10L)
-} # }
+}
 ```

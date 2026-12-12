@@ -31,7 +31,10 @@ fingerprintDeepData(dataMatrix, labels, settings)
 
 ## Value
 
-A list of plain data.
+A named list of plain data with three elements: `data` (a character
+digest of the processed tensors and feature mapping), `settings` (the
+normalized model and estimator settings), and `files` (character vector
+of content hashes for external embedding or fine-tuning files).
 
 ## Details
 

@@ -30,11 +30,7 @@ setRealMLP(
   tokenAggregation = "auto",
   featureScaleMode = "auto",
   estimatorSettings = setEstimator(learningRate = 0.002, weightDecay = 0.02, batchSize =
-    256L, epochs = 256L, scheduler = NULL, earlyStopping = NULL, metric = "loss"),
-  hyperParamSearch = NULL,
-  randomSample = NULL,
-  randomSampleSeed = NULL,
-  device = NULL
+    256L, epochs = 256L, scheduler = NULL, earlyStopping = NULL, metric = "loss")
 )
 ```
 
@@ -42,91 +38,102 @@ setRealMLP(
 
 - numLayers:
 
-  hidden layers (default 3)
+  Number of hidden layers (default `3L`).
 
 - sizeHidden:
 
-  hidden width (default 256)
+  Width of each hidden layer (default `256L`).
 
 - dropout:
 
-  base dropout p (default 0.15; scheduled with flat_cos)
+  Base dropout probability (default `0.15`; scheduled with a flat-cosine
+  schedule).
 
 - sizeEmbedding:
 
-  embedding dim for compatibility with existing Embedding (default 64)
+  Embedding dimension for compatibility with the shared embedding layer
+  (default `64L`).
 
 - labelSmoothing:
 
-  epsilon for label smoothing (default 0.0 for AUROC mode)
+  Label-smoothing epsilon (default `0.0`).
 
 - numericEmbeddingMode:
 
-  numeric token embedding mode: "scale", "pl", or "pbld"
+  Numeric token embedding mode: `"scale"`, `"pl"` (periodic-linear), or
+  `"pbld"` (periodic-linear-bias-dense).
 
 - numericNumFrequencies:
 
-  periodic frequency count for PL/PBLD modes
+  Number of periodic frequencies for `"pl"` and `"pbld"` numeric
+  embeddings.
 
 - numericPeriodicInitStd:
 
-  std used to initialize periodic frequencies
+  Standard deviation used to initialize periodic frequencies.
 
 - numericPbldHiddenDim:
 
-  hidden width for PBLD per-feature block
+  Hidden width for each per-feature `"pbld"` block.
 
 - numericPbldEmbeddingDim:
 
-  low-dimensional PBLD output width before projection
+  Low-dimensional `"pbld"` output width before projection.
 
 - dataDependentInitMode:
 
-  data-dependent init mode: "paper_lsuv" or "current"
+  Data-dependent initialization mode: `"paper_lsuv"` (layer-sequential
+  unit-variance) or `"current"`.
 
 - dataDependentInitTargetVar:
 
-  target pre-activation variance per neuron
+  Target pre-activation variance per neuron.
 
 - dataDependentInitMaxRows:
 
-  max sampled rows for init statistics (0 means all sampled rows)
+  Maximum sampled rows used for initialization statistics (`0` uses all
+  sampled rows).
 
 - dataDependentInitGainClip:
 
-  optional clip on LSUV gain multipliers (\>1 enables clipping)
+  Optional clip on layer-sequential unit-variance gain multipliers
+  (values greater than `1` enable clipping).
 
 - dataDependentInitBiasRefitSteps:
 
-  bias recenter iterations during data-dependent init
+  Number of bias-recentering iterations during data-dependent
+  initialization.
 
 - scalingLrMult:
 
-  LR multiplier for scaling parameters (default 6.0)
+  Learning-rate multiplier for feature-scaling parameters (default
+  `6.0`).
 
 - biasLrMult:
 
-  LR multiplier for bias parameters (default 0.1)
+  Learning-rate multiplier for bias parameters (default `0.1`).
 
 - actLrMult:
 
-  LR multiplier for parametric activation parameters (default 0.1)
+  Learning-rate multiplier for parametric activation parameters (default
+  `0.1`).
 
 - embeddingLrMult:
 
-  LR multiplier for embedding parameters (default 0.1)
+  Learning-rate multiplier for embedding parameters (default `0.1`).
 
 - paperMode:
 
-  if TRUE, enforce paper-aligned defaults where possible
+  If `TRUE`, enforce paper-aligned defaults where possible.
 
 - tokenAggregation:
 
-  token aggregation mode: "auto", "mean", "sum", "sum_len_norm"
+  Token aggregation mode: `"auto"`, `"mean"`, `"sum"`, or
+  `"sum_len_norm"`.
 
 - featureScaleMode:
 
-  feature scale mode: "auto", "scalar", "vector"
+  Feature scale mode: `"auto"`, `"scalar"`, or `"vector"`.
 
 - estimatorSettings:
 
@@ -139,26 +146,24 @@ setRealMLP(
   and its own loss, so `criterion` is not used. Early stopping is
   possible, but the paper trains for all epochs.
 
-- hyperParamSearch, randomSample, randomSampleSeed:
-
-  Deprecated. Set the search with
-  `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()`
-  in `runPlp()`. A random search given with these is still drawn from
-  the combinations when the settings are created.
-
-- device:
-
-  Deprecated. Use `estimatorSettings = setEstimator(device = )`.
-
 ## Value
 
-A `modelSettings` object for use with `PatientLevelPrediction`.
+A `modelSettings` S3 list for use with `PatientLevelPrediction`,
+containing `param` (the hyperparameter grid) and `settings` (the model
+class, estimator settings, and `PatientLevelPrediction` interface
+hooks).
 
 ## Details
 
-The implementation is based on [Holzmuller et al.
-(2024)](https://arxiv.org/abs/2407.04491). Preprocessing, including
-robust scaling and clipping, is handled upstream.
+Preprocessing, including robust scaling and clipping, is handled
+upstream.
+
+## References
+
+Holzmüller D, Grinsztajn L, Steinwart I (2024). Better by Default:
+Strong Pre-Tuned MLPs and Boosted Trees on Tabular Data.
+[doi:10.48550/arXiv.2407.04491](https://doi.org/10.48550/arXiv.2407.04491)
+.
 
 ## Examples
 

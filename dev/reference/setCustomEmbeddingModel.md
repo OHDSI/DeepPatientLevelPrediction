@@ -50,32 +50,30 @@ setCustomEmbeddingModel(
 
 ## Value
 
-A `modelSettings` object configured to initialize custom embeddings.
+A `modelSettings` S3 list (the input `modelSettings` with
+`settings$estimatorSettings$initStrategy` set to the custom-embedding
+configuration list).
 
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Requires Python and the package's Python dependencies, including PyTorch.
-# See vignette("Installing") for setup instructions.
+# setCustomEmbeddingModel() validates and records the embedding file path
+# in plain R without starting Python. During actual training, the file must
+# be a PyTorch file containing a dictionary with `concept_ids` and
+# `embeddings` tensors.
 embeddingFilePath <- tempfile(fileext = ".pt")
-
-# Toy embeddings: one row per concept ID, with eight values per row.
-conceptIds <- c(1L, 2L, 3L)
-embeddings <- list(
-  concept_ids = torch$tensor(conceptIds, dtype = torch$long),
-  embeddings = torch$randn(length(conceptIds), 8L, dtype = torch$float)
-)
-torch$save(embeddings, embeddingFilePath)
+file.create(embeddingFilePath)
+#> [1] TRUE
 
 modelSettings <- setCustomEmbeddingModel(
   embeddingFilePath = embeddingFilePath,
   modelSettings = setTransformer()
 )
+modelSettings$settings$estimatorSettings$initStrategy$embeddingClass
+#> [1] "CustomEmbeddings"
 
-# Clean up this example's file. In real use, keep it until training finishes:
-# modelSettings stores its path, while the saved model embeds the matched
-# weights and needs no external file at prediction time.
+# Clean up this example's temporary file. In real use, keep it until
+# training finishes; the saved model embeds the matched weights and needs
+# no external file at prediction time.
 unlink(embeddingFilePath)
-} # }
 ```

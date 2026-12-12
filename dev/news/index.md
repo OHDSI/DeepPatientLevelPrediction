@@ -60,14 +60,16 @@ epochs lowering all predictions to the outcome rate, which with few
 batches per epoch let early stopping end training before the model
 ranked patients. This removes most of the instability in ResNet learning
 curves. It applies to models with a single-logit linear `head`, and not
-to the learning rate search. - Add `gradClipNorm` and `deterministic` to
+to the learning rate search. - Add `gradClipNorm`, `deterministic`, and
+`verbose` to
 [`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md).
 `gradClipNorm` limits the norm of the gradients at each optimizer step,
-and several values are tuned as hyperparameters. `deterministic` makes
-PyTorch use only deterministic algorithms, so that training on a GPU
-with the same seed and data gives the same model. Both could only be set
-by editing the estimator settings by hand, and deterministic training
-then stayed on for later fits in the same session. -
+and several values are tuned as hyperparameters. `deterministic` scopes
+PyTorch deterministic algorithms and `CUBLAS_WORKSPACE_CONFIG` to each
+fit and restores the caller’s process-wide PyTorch and RNG state
+afterward. `verbose = FALSE` silences training progress and progress
+bars (and `options(DeepPatientLevelPrediction.verbose = FALSE)` also
+silences dataset preparation and prediction progress bars). -
 [`setRealMLP()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setRealMLP.md)
 takes `estimatorSettings` like the other model settings, so RealMLP’s
 learning rate, batch size, epochs, seed, early stopping, `gradClipNorm`
@@ -85,15 +87,12 @@ and
 do. They defaulted to random searches of 100 of 154,880 and of 1,792
 combinations; their help pages show those search spaces.
 [`setResNet()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setResNet.md)
-defaults to the model of
-[`setDefaultResNet()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setDefaultResNet.md),
-and
+defaults to the model of `setDefaultResNet()`, and
 [`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md)
-to the estimator settings of
-[`setDefaultTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setDefaultTransformer.md):
-weight decay 1e-4 and batches of 512, instead of 1e-6 and 1024. - A
-`randomSample` larger than the number of combinations uses each
-combination once, instead of being an error. -
+to the estimator settings of `setDefaultTransformer()`: weight decay
+1e-4 and batches of 512, instead of 1e-6 and 1024. - A `randomSample`
+larger than the number of combinations uses each combination once,
+instead of being an error. -
 [`setCustomEmbeddingModel()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setCustomEmbeddingModel.md)
 and
 [`setFinetuner()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setFinetuner.md)
@@ -115,9 +114,17 @@ Bug fixes - Avoid a segfault in batched matrix multiplication on Ubuntu
 26.04. On Linux, torch is now imported with `RTLD_DEEPBIND` so that it
 does not call the system OpenBLAS, which has a crash in
 `cblas_sgemm_batch`. This is a temporary workaround until distributions
-ship the OpenBLAS fix. A startup message explains the risk if torch was
-already imported before the package loaded
+ship the OpenBLAS fix. If torch was already imported before the package
+loaded, a startup message is emitted on attach (never in `.onLoad()`)
+and loading no longer fails when a pre-initialized Python environment
+does not have torch installed
 ([\#191](https://github.com/OHDSI/DeepPatientLevelPrediction/issues/191)). -
+Clean up temporary Andromeda archives in `createDataset()` and
+extract/copy DuckDB inputs inside a private temporary directory in
+`DBReader` (opened read-only) instead of writing into the caller’s input
+directory. - Emit a warning when loading legacy pre-3.0 checkpoints with
+`weights_only = FALSE` (pickle deserialization), and stop permanently
+prepending `inst/python` to `sys.path` in `resolve_model_class()`. -
 Normalize custom embedding concept IDs for Polars 2
 ([\#189](https://github.com/OHDSI/DeepPatientLevelPrediction/issues/189)). -
 Restore the weights of the best epoch after training. Checkpoints shared
@@ -173,22 +180,22 @@ divisible in the error of
 [`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md).
 It pasted the two vectors element by element, so it could name a
 combination that is divisible. - Stop with a clear error when
-[`fitEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fitEstimator.md)
-gets training data without a `CovariateData` object, instead of an error
-from deep inside the data mapping. - Predict with models loaded by
-`loadPlpModel()` when the data store `analysisId` as doubles. The saved
-covariate reference comes back from CSV with integer IDs, and joining it
-to the data’s analysis reference failed with a polars `SchemaError`. -
-Continue the hyperparameter search after a combination runs out of GPU
-memory, and free that combination’s memory first. Since torch 2.5 the
-error was not recognized, so the search stopped. The cleanup could not
-free memory that the error’s traceback still referred to, and instead,
-when more than 3 GB stayed allocated, emptied the storage of every CUDA
-tensor, including those still in use. - Switch early stopping off when
-`earlyStopping` has `useEarlyStopping = FALSE`. The setting was never
-read, so training still stopped early. - Reject model settings in which
-any value is out of range. The checks only failed when every value was,
-so `dropout = c(-1, 0.5)` passed. Dropout must now also be below 1. -
+`fitEstimator()` gets training data without a `CovariateData` object,
+instead of an error from deep inside the data mapping. - Predict with
+models loaded by `loadPlpModel()` when the data store `analysisId` as
+doubles. The saved covariate reference comes back from CSV with integer
+IDs, and joining it to the data’s analysis reference failed with a
+polars `SchemaError`. - Continue the hyperparameter search after a
+combination runs out of GPU memory, and free that combination’s memory
+first. Since torch 2.5 the error was not recognized, so the search
+stopped. The cleanup could not free memory that the error’s traceback
+still referred to, and instead, when more than 3 GB stayed allocated,
+emptied the storage of every CUDA tensor, including those still in
+use. - Switch early stopping off when `earlyStopping` has
+`useEarlyStopping = FALSE`. The setting was never read, so training
+still stopped early. - Reject model settings in which any value is out
+of range. The checks only failed when every value was, so
+`dropout = c(-1, 0.5)` passed. Dropout must now also be below 1. -
 Reject an unknown `hyperParamSearch`. Any value other than `"random"`,
 such as a misspelling, ran the full grid. - Fine-tune models trained
 with custom embeddings, and RealMLP models
@@ -251,44 +258,35 @@ the others give a warning. - Remove the second way that ResNet and the
 MLP pooled custom embeddings, which summed the tokens and divided by
 their number. They now take the mean of the tokens like the other
 models, so predictions of saved custom embedding models change only by
-rounding.
-
-Deprecated - The `device` argument of
-[`setRealMLP()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setRealMLP.md).
-Use `estimatorSettings = setEstimator(device = )`. -
-[`setDefaultResNet()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setDefaultResNet.md)
-and
-[`setDefaultTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setDefaultTransformer.md).
+rounding. - Remove deprecated 2.x functions and arguments for a clean
+3.0 API: `fitEstimator()` (use
+[`PatientLevelPrediction::fitPlp()`](https://ohdsi.github.io/PatientLevelPrediction/reference/fitPlp.html)
+or `runPlp()`), `setDefaultResNet()` and `setDefaultTransformer()` (use
 [`setResNet()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setResNet.md)
 and
-[`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md)
-now default to the same models. -
-[`fitEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/fitEstimator.md).
-Use
-[`PatientLevelPrediction::fitPlp()`](https://ohdsi.github.io/PatientLevelPrediction/reference/fitPlp.html)
-or `runPlp()`, which fit the package’s models through their hooks. - The
-`hyperParamSearch`, `randomSample` and `randomSampleSeed` arguments of
-the model settings. Set the search with `hyperparameterSettings` in
-`runPlp()`. A random search given with them is still drawn when the
-settings are created. - The `trainValidationSplit` argument of
-[`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md),
-which is ignored. Use
-`createHyperparameterSettings(validation = "trainValidation")`.
+[`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md)),
+`device` in
+[`setRealMLP()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setRealMLP.md)
+(use `estimatorSettings = setEstimator(device = )`),
+`trainValidationSplit` in
+[`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md)
+(use `createHyperparameterSettings(validation = "trainValidation")`),
+and `hyperParamSearch`, `randomSample`, and `randomSampleSeed` in
+model-setting functions (use `hyperparameterSettings` in `runPlp()`).
 
 Runtime and compatibility - Require Python 3.11 or newer. Python 3.10
 reached end-of-life in October 2026, and duckdb 2.0.0 requires Python
-3.11. - Require PatientLevelPrediction 6.6.0 or newer, which added
-tuning metrics. - Models trained with custom embeddings, RealMLP mean
-aggregation, time tokens, convolutional positional encodings or a fixed
-`TemporalPE` sigma compute their inputs differently now. Predictions
-from such saved models change, so retrain them. - Poincare embeddings
-with vectors outside the ball are now an error, also when predicting
-with a model saved by an earlier version. - Drop the `nvidia-ml-py`
-Python dependency. - Stop registering `r_to_py()` and `py_to_r()`
-methods for data frames for the whole R session. Once the package was
-loaded, every data frame that reticulate converted became a polars
-DataFrame instead of a pandas one, also in other packages and in users’
-own code. The package now converts its own data frames.
+3.11. - Models trained with custom embeddings, RealMLP mean aggregation,
+time tokens, convolutional positional encodings or a fixed `TemporalPE`
+sigma compute their inputs differently now. Predictions from such saved
+models change, so retrain them. - Poincare embeddings with vectors
+outside the ball are now an error, also when predicting with a model
+saved by an earlier version. - Drop the `nvidia-ml-py` Python
+dependency. - Stop registering `r_to_py()` and `py_to_r()` methods for
+data frames for the whole R session. Once the package was loaded, every
+data frame that reticulate converted became a polars DataFrame instead
+of a pandas one, also in other packages and in users’ own code. The
+package now converts its own data frames.
 
 Documentation and CI - Add an Ubuntu 26.04 CI job and a regression test
 for batched matrix multiplication. - Stop pinning Python duckdb on macOS

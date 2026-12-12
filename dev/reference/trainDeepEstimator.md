@@ -30,4 +30,5 @@ trainDeepEstimator(dataMatrix, labels, hyperParameters, settings)
 
 ## Value
 
-The fitted Python estimator.
+The fitted Python `Estimator` object (`python.builtin.object`) for the
+candidate hyperparameters.

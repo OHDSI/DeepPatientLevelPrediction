@@ -76,11 +76,7 @@ classification.</p>
 <span>  tokenAggregation <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  featureScaleMode <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  estimatorSettings <span class="op">=</span> <span class="fu"><a href="setEstimator.html">setEstimator</a></span><span class="op">(</span>learningRate <span class="op">=</span> <span class="fl">0.002</span>, weightDecay <span class="op">=</span> <span class="fl">0.02</span>, batchSize <span class="op">=</span></span>
-<span>    <span class="fl">256L</span>, epochs <span class="op">=</span> <span class="fl">256L</span>, scheduler <span class="op">=</span> <span class="cn">NULL</span>, earlyStopping <span class="op">=</span> <span class="cn">NULL</span>, metric <span class="op">=</span> <span class="st">"loss"</span><span class="op">)</span>,</span>
-<span>  hyperParamSearch <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  randomSample <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  randomSampleSeed <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  device <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>    <span class="fl">256L</span>, epochs <span class="op">=</span> <span class="fl">256L</span>, scheduler <span class="op">=</span> <span class="cn">NULL</span>, earlyStopping <span class="op">=</span> <span class="cn">NULL</span>, metric <span class="op">=</span> <span class="st">"loss"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -89,91 +85,108 @@ classification.</p>
 
 
 <dl><dt id="arg-numlayers">numLayers<a class="anchor" aria-label="anchor" href="#arg-numlayers"></a></dt>
-<dd><p>hidden layers (default 3)</p></dd>
+<dd><p>Number of hidden layers (default <code>3L</code>).</p></dd>
 
 
 <dt id="arg-sizehidden">sizeHidden<a class="anchor" aria-label="anchor" href="#arg-sizehidden"></a></dt>
-<dd><p>hidden width (default 256)</p></dd>
+<dd><p>Width of each hidden layer (default <code>256L</code>).</p></dd>
 
 
 <dt id="arg-dropout">dropout<a class="anchor" aria-label="anchor" href="#arg-dropout"></a></dt>
-<dd><p>base dropout p (default 0.15; scheduled with flat_cos)</p></dd>
+<dd><p>Base dropout probability (default <code>0.15</code>; scheduled with a
+flat-cosine schedule).</p></dd>
 
 
 <dt id="arg-sizeembedding">sizeEmbedding<a class="anchor" aria-label="anchor" href="#arg-sizeembedding"></a></dt>
-<dd><p>embedding dim for compatibility with existing Embedding (default 64)</p></dd>
+<dd><p>Embedding dimension for compatibility with the shared
+embedding layer (default <code>64L</code>).</p></dd>
 
 
 <dt id="arg-labelsmoothing">labelSmoothing<a class="anchor" aria-label="anchor" href="#arg-labelsmoothing"></a></dt>
-<dd><p>epsilon for label smoothing (default 0.0 for AUROC mode)</p></dd>
+<dd><p>Label-smoothing epsilon (default <code>0.0</code>).</p></dd>
 
 
 <dt id="arg-numericembeddingmode">numericEmbeddingMode<a class="anchor" aria-label="anchor" href="#arg-numericembeddingmode"></a></dt>
-<dd><p>numeric token embedding mode: "scale", "pl", or "pbld"</p></dd>
+<dd><p>Numeric token embedding mode: <code>"scale"</code>,
+<code>"pl"</code> (periodic-linear), or <code>"pbld"</code> (periodic-linear-bias-dense).</p></dd>
 
 
 <dt id="arg-numericnumfrequencies">numericNumFrequencies<a class="anchor" aria-label="anchor" href="#arg-numericnumfrequencies"></a></dt>
-<dd><p>periodic frequency count for PL/PBLD modes</p></dd>
+<dd><p>Number of periodic frequencies for <code>"pl"</code> and
+<code>"pbld"</code> numeric embeddings.</p></dd>
 
 
 <dt id="arg-numericperiodicinitstd">numericPeriodicInitStd<a class="anchor" aria-label="anchor" href="#arg-numericperiodicinitstd"></a></dt>
-<dd><p>std used to initialize periodic frequencies</p></dd>
+<dd><p>Standard deviation used to initialize periodic
+frequencies.</p></dd>
 
 
 <dt id="arg-numericpbldhiddendim">numericPbldHiddenDim<a class="anchor" aria-label="anchor" href="#arg-numericpbldhiddendim"></a></dt>
-<dd><p>hidden width for PBLD per-feature block</p></dd>
+<dd><p>Hidden width for each per-feature <code>"pbld"</code>
+block.</p></dd>
 
 
 <dt id="arg-numericpbldembeddingdim">numericPbldEmbeddingDim<a class="anchor" aria-label="anchor" href="#arg-numericpbldembeddingdim"></a></dt>
-<dd><p>low-dimensional PBLD output width before projection</p></dd>
+<dd><p>Low-dimensional <code>"pbld"</code> output width before
+projection.</p></dd>
 
 
 <dt id="arg-datadependentinitmode">dataDependentInitMode<a class="anchor" aria-label="anchor" href="#arg-datadependentinitmode"></a></dt>
-<dd><p>data-dependent init mode: "paper_lsuv" or "current"</p></dd>
+<dd><p>Data-dependent initialization mode:
+<code>"paper_lsuv"</code> (layer-sequential unit-variance) or <code>"current"</code>.</p></dd>
 
 
 <dt id="arg-datadependentinittargetvar">dataDependentInitTargetVar<a class="anchor" aria-label="anchor" href="#arg-datadependentinittargetvar"></a></dt>
-<dd><p>target pre-activation variance per neuron</p></dd>
+<dd><p>Target pre-activation variance per neuron.</p></dd>
 
 
 <dt id="arg-datadependentinitmaxrows">dataDependentInitMaxRows<a class="anchor" aria-label="anchor" href="#arg-datadependentinitmaxrows"></a></dt>
-<dd><p>max sampled rows for init statistics (0 means all sampled rows)</p></dd>
+<dd><p>Maximum sampled rows used for initialization
+statistics (<code>0</code> uses all sampled rows).</p></dd>
 
 
 <dt id="arg-datadependentinitgainclip">dataDependentInitGainClip<a class="anchor" aria-label="anchor" href="#arg-datadependentinitgainclip"></a></dt>
-<dd><p>optional clip on LSUV gain multipliers (&gt;1 enables clipping)</p></dd>
+<dd><p>Optional clip on layer-sequential
+unit-variance gain multipliers (values greater than <code>1</code> enable clipping).</p></dd>
 
 
 <dt id="arg-datadependentinitbiasrefitsteps">dataDependentInitBiasRefitSteps<a class="anchor" aria-label="anchor" href="#arg-datadependentinitbiasrefitsteps"></a></dt>
-<dd><p>bias recenter iterations during data-dependent init</p></dd>
+<dd><p>Number of bias-recentering iterations
+during data-dependent initialization.</p></dd>
 
 
 <dt id="arg-scalinglrmult">scalingLrMult<a class="anchor" aria-label="anchor" href="#arg-scalinglrmult"></a></dt>
-<dd><p>LR multiplier for scaling parameters (default 6.0)</p></dd>
+<dd><p>Learning-rate multiplier for feature-scaling parameters
+(default <code>6.0</code>).</p></dd>
 
 
 <dt id="arg-biaslrmult">biasLrMult<a class="anchor" aria-label="anchor" href="#arg-biaslrmult"></a></dt>
-<dd><p>LR multiplier for bias parameters (default 0.1)</p></dd>
+<dd><p>Learning-rate multiplier for bias parameters (default
+<code>0.1</code>).</p></dd>
 
 
 <dt id="arg-actlrmult">actLrMult<a class="anchor" aria-label="anchor" href="#arg-actlrmult"></a></dt>
-<dd><p>LR multiplier for parametric activation parameters (default 0.1)</p></dd>
+<dd><p>Learning-rate multiplier for parametric activation
+parameters (default <code>0.1</code>).</p></dd>
 
 
 <dt id="arg-embeddinglrmult">embeddingLrMult<a class="anchor" aria-label="anchor" href="#arg-embeddinglrmult"></a></dt>
-<dd><p>LR multiplier for embedding parameters (default 0.1)</p></dd>
+<dd><p>Learning-rate multiplier for embedding parameters
+(default <code>0.1</code>).</p></dd>
 
 
 <dt id="arg-papermode">paperMode<a class="anchor" aria-label="anchor" href="#arg-papermode"></a></dt>
-<dd><p>if TRUE, enforce paper-aligned defaults where possible</p></dd>
+<dd><p>If <code>TRUE</code>, enforce paper-aligned defaults where possible.</p></dd>
 
 
 <dt id="arg-tokenaggregation">tokenAggregation<a class="anchor" aria-label="anchor" href="#arg-tokenaggregation"></a></dt>
-<dd><p>token aggregation mode: "auto", "mean", "sum", "sum_len_norm"</p></dd>
+<dd><p>Token aggregation mode: <code>"auto"</code>, <code>"mean"</code>, <code>"sum"</code>,
+or <code>"sum_len_norm"</code>.</p></dd>
 
 
 <dt id="arg-featurescalemode">featureScaleMode<a class="anchor" aria-label="anchor" href="#arg-featurescalemode"></a></dt>
-<dd><p>feature scale mode: "auto", "scalar", "vector"</p></dd>
+<dd><p>Feature scale mode: <code>"auto"</code>, <code>"scalar"</code>, or
+<code>"vector"</code>.</p></dd>
 
 
 <dt id="arg-estimatorsettings">estimatorSettings<a class="anchor" aria-label="anchor" href="#arg-estimatorsettings"></a></dt>
@@ -185,27 +198,24 @@ learning-rate schedule, so a <code>scheduler</code> is ignored with a warning, a
 its own loss, so <code>criterion</code> is not used. Early stopping is possible, but
 the paper trains for all epochs.</p></dd>
 
-
-<dt id="arg-hyperparamsearch-randomsample-randomsampleseed">hyperParamSearch, randomSample, randomSampleSeed<a class="anchor" aria-label="anchor" href="#arg-hyperparamsearch-randomsample-randomsampleseed"></a></dt>
-<dd><p>Deprecated. Set the
-search with <code>hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()</code> in <code>runPlp()</code>. A
-random search given with these is still drawn from the combinations when
-the settings are created.</p></dd>
-
-
-<dt id="arg-device">device<a class="anchor" aria-label="anchor" href="#arg-device"></a></dt>
-<dd><p>Deprecated. Use <code>estimatorSettings = setEstimator(device = )</code>.</p></dd>
-
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A <code>modelSettings</code> object for use with <code>PatientLevelPrediction</code>.</p>
+    <p>A <code>modelSettings</code> S3 list for use with <code>PatientLevelPrediction</code>,
+containing <code>param</code> (the hyperparameter grid) and <code>settings</code> (the model
+class, estimator settings, and <code>PatientLevelPrediction</code> interface hooks).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The implementation is based on
-<a href="https://arxiv.org/abs/2407.04491" class="external-link">Holzmuller et al. (2024)</a>.
-Preprocessing, including robust scaling and clipping, is handled upstream.</p>
+    <p>Preprocessing, including robust scaling and clipping, is handled
+upstream.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Holzmüller D, Grinsztajn L, Steinwart I (2024). Better by Default: Strong
+Pre-Tuned MLPs and Boosted Trees on Tabular Data.
+<a href="https://doi.org/10.48550/arXiv.2407.04491" class="external-link">doi:10.48550/arXiv.2407.04491</a>
+.</p>
     </div>
 
     <div class="section level2">

@@ -19,10 +19,7 @@ setTransformer(
   temporalSettings = list(positionalEncoding = list(name = "SinusoidalPE", dropout =
     0.1), maxSequenceLength = 256, truncation = "tail", timeTokens = TRUE),
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-04, batchSize
-    = 512, epochs = 10, seed = NULL, device = "cpu"),
-  hyperParamSearch = NULL,
-  randomSample = NULL,
-  randomSampleSeed = NULL
+    = 512, epochs = 10, seed = NULL, device = "cpu")
 )
 ```
 
@@ -79,23 +76,24 @@ setTransformer(
   Estimator settings created by
   [`setEstimator()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setEstimator.md).
 
-- hyperParamSearch, randomSample, randomSampleSeed:
-
-  Deprecated. Set the search with
-  `hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()`
-  in `runPlp()`. A random search given with these is still drawn from
-  the combinations when the settings are created.
-
 ## Value
 
-A `modelSettings` object. Temporal settings are stored in its
-`settings`.
+A `modelSettings` S3 list for use with `PatientLevelPrediction`,
+containing `param` (the hyperparameter grid) and `settings` (the model
+class, estimator settings, optional `temporalSettings`, and
+`PatientLevelPrediction` interface hooks).
 
 ## Details
 
-The non-temporal architecture is based on [Gorishniy et al.
-(2021)](https://arxiv.org/abs/2106.11959). For temporal data, positional
-encoding can be configured through `temporalSettings`.
+For temporal data, positional encoding can be configured through
+`temporalSettings`.
+
+## References
+
+Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep
+Learning Models for Tabular Data.
+[doi:10.48550/arXiv.2106.11959](https://doi.org/10.48550/arXiv.2106.11959)
+.
 
 ## Examples
 
