@@ -142,17 +142,11 @@ test_that("transformer nn-module works", {
   expect_equal(output$shape[0], 10L)
 })
 
-test_that("setTransformer() defaults to the model setDefaultTransformer() gave", {
-  expect_warning(
-    defaultTransformer <- setDefaultTransformer(),
-    "`setDefaultTransformer()` is deprecated",
-    fixed = TRUE
-  )
+test_that("setTransformer() defaults to one model", {
   transformer <- setTransformer()
-  expect_equal(defaultTransformer$param, transformer$param)
   expect_equal(transformer$settings$estimatorSettings$weightDecay, 1e-4)
   expect_equal(transformer$settings$estimatorSettings$batchSize, 512)
-  params <- defaultTransformer$param
+  params <- transformer$param
 
   expect_equal(params$numBlocks, 3)
   expect_equal(params$dimToken, 192)

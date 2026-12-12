@@ -18,12 +18,11 @@
 getLR <- function(parameters,
                   dataset,
                   lrSettings = NULL) {
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
   estimator <- createEstimator(parameters = parameters)
   if (!is.null(lrSettings)) {
     lrSettings <- camelCaseToSnakeCaseNames(lrSettings)
   }
-  get_lr <- reticulate::import_from_path("LrFinder", path)$get_lr
+  get_lr <- .importPythonModule("LrFinder")$get_lr
   lr <- get_lr(estimator, dataset, lrSettings)
   return(lr)
 }

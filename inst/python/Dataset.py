@@ -2,16 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import hashlib
+import pathlib
 import shutil
+import tempfile
 import time
 from typing import Optional, Union, Sequence
 
-import pathlib
-from urllib.parse import quote
-import uuid
-
-import polars as pl
 import duckdb
+import polars as pl
 import torch
 from polars import LazyFrame
 from torch.utils.data import Dataset
@@ -25,6 +23,7 @@ class Data(Dataset):
         data_reference: Optional[pl.DataFrame | pl.LazyFrame] = None,
         temporal_settings: Optional[dict] = None,
         num_rows: Optional[int] = None,
+        verbose: bool = True,
     ):
         """
         Args:
@@ -57,7 +56,8 @@ class Data(Dataset):
         self._finalize_tensors(sequence_data, labels)
 
         delta = time.time() - start
-        print(f"Processed data in {delta:.2f} seconds")
+        if verbose:
+            print(f"Processed data in {delta:.2f} seconds")
 
     def _build_sequences(
         self,
@@ -239,29 +239,38 @@ class Data(Dataset):
 
 class DBReader:
     def __init__(self, db_path: str):
-        self.db_path = db_path
-        self.suffix = pathlib.Path(db_path).suffix
+        self._tmpdir: Optional[tempfile.TemporaryDirectory] = None
+        src = pathlib.Path(db_path)
+        self.db_path: pathlib.Path | str = src
+        self.suffix = src.suffix
         if self.suffix == "":
-            # unzip to a new location
-            new_db_path = pathlib.Path(db_path).parent.joinpath(
-                f"db_{uuid.uuid4().hex}"
-            )
-            shutil.unpack_archive(db_path, extract_dir=new_db_path, format="zip")
-            self.db_path = new_db_path.glob("*.duckdb").__next__()
-            self.suffix = pathlib.Path(self.db_path).suffix
-        else:
-            if self.suffix == ".duckdb":
-                # copy the duckdb file and it's wal to a new file
-                new_filename = (
-                    f"{pathlib.Path(db_path).stem}_{int(time.time())}{self.suffix}"
-                )
-                new_path = pathlib.Path(db_path).parent / new_filename
-                shutil.copy2(db_path, new_path)
-                self.db_path = new_path
-            else:
-                self.db_path = db_path
+            # unzip into a private temporary directory, never next to db_path
+            self._tmpdir = tempfile.TemporaryDirectory(prefix="dplp_db_")
+            extract_dir = pathlib.Path(self._tmpdir.name)
+            shutil.unpack_archive(str(src), extract_dir=extract_dir, format="zip")
+            self.db_path = next(extract_dir.glob("*.duckdb"))
+            self.suffix = self.db_path.suffix
+        elif self.suffix == ".duckdb":
+            # copy into a private temporary directory to avoid DuckDB lock
+            # conflicts when the source database is open in R
+            self._tmpdir = tempfile.TemporaryDirectory(prefix="dplp_db_")
+            copied = pathlib.Path(self._tmpdir.name) / src.name
+            shutil.copy2(src, copied)
+            self.db_path = copied
 
-        self.data_quoted = quote(db_path)
+    def close(self) -> None:
+        if self._tmpdir is not None:
+            self._tmpdir.cleanup()
+            self._tmpdir = None
+
+    def __enter__(self) -> "DBReader":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
 
     def read_table(
         self, table: str, *, lazy: bool = False
@@ -269,9 +278,13 @@ class DBReader:
         query = f"SELECT * FROM {table}"
 
         if self.suffix == ".duckdb":
-            conn = duckdb.connect(str(self.db_path))
-            df = conn.sql(query).pl().with_columns(pl.col(pl.Decimal).cast(pl.Float64))
-            conn.close()
+            conn = duckdb.connect(str(self.db_path), read_only=True)
+            try:
+                df = conn.sql(query).pl().with_columns(
+                    pl.col(pl.Decimal).cast(pl.Float64)
+                )
+            finally:
+                conn.close()
         else:
             raise ValueError("Only .duckdb files are supported from Andromeda >= 1.0")
         return df.lazy() if lazy else df
@@ -354,32 +367,32 @@ def read_data(
     Reads the data from the given path and returns a dict of
     lazy polars dataframes.
     """
-    reader = DBReader(path)
-    # analysisId can be stored as an integer or a double, for example after a
-    # saved model's covariate reference is read back from CSV, and polars only
-    # joins keys of the same type
-    analysis_ref = reader.read_table("analysisRef", lazy=lazy).with_columns(
-        pl.col("analysisId").cast(pl.Int64)
-    )
-    if data_reference is None:
-        data_ref = reader.read_table("covariateRef", lazy=lazy)
-    else:
-        data_ref = data_reference.lazy()
-    data_ref = (
-        data_ref.with_columns(
-            pl.col("analysisId").cast(pl.Int64),
-            pl.col("columnId").cast(pl.Int32),
+    with DBReader(path) as reader:
+        # analysisId can be stored as an integer or a double, for example after a
+        # saved model's covariate reference is read back from CSV, and polars only
+        # joins keys of the same type
+        analysis_ref = reader.read_table("analysisRef", lazy=lazy).with_columns(
+            pl.col("analysisId").cast(pl.Int64)
         )
-        .join(analysis_ref, on="analysisId")
-        .select(pl.all().exclude("collisions"))
-    )
-    data = reader.read_table("covariates", lazy=lazy)
-    # check if there is a timeId column in data
-    time = "timeId" in data.collect_schema().names()
-    if time:
-        time_ref = reader.read_table("timeRef", lazy=lazy)
-    else:
-        time_ref = None
+        if data_reference is None:
+            data_ref = reader.read_table("covariateRef", lazy=lazy)
+        else:
+            data_ref = data_reference.lazy()
+        data_ref = (
+            data_ref.with_columns(
+                pl.col("analysisId").cast(pl.Int64),
+                pl.col("columnId").cast(pl.Int32),
+            )
+            .join(analysis_ref, on="analysisId")
+            .select(pl.all().exclude("collisions"))
+        )
+        data = reader.read_table("covariates", lazy=lazy)
+        # check if there is a timeId column in data
+        time = "timeId" in data.collect_schema().names()
+        if time:
+            time_ref = reader.read_table("timeRef", lazy=lazy)
+        else:
+            time_ref = None
 
     return {"data": data, "data_ref": data_ref, "time_ref": time_ref if time else None}
 

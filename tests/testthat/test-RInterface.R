@@ -60,7 +60,8 @@ test_that("Python bindings declare requirements and delay the torch import", {
       calls$module <- module
       calls$delayLoad <- delay_load
       torchModule
-    }
+    },
+    pyAvailable = function(initialize = FALSE) FALSE
   )
 
   expect_identical(result, torchModule)
@@ -78,6 +79,56 @@ test_that("Python bindings declare requirements and delay the torch import", {
   expect_identical(calls$pythonVersion, ">=3.11")
   expect_identical(calls$module, "torch")
   expect_identical(calls$delayLoad$on_error, pythonImportError)
+  expect_identical(
+    calls$delayLoad$before_load,
+    getFromNamespace(".beforeTorchLoad", "DeepPatientLevelPrediction")
+  )
+})
+
+test_that("pre-initialized Python applies RTLD_DEEPBIND first and handles missing torch", {
+  initializePythonBindings <- getFromNamespace(
+    ".initializePythonBindings",
+    "DeepPatientLevelPrediction"
+  )
+  globals <- getFromNamespace(".globals", "DeepPatientLevelPrediction")
+  prevFlag <- globals$torchWithoutDeepBind
+  withr::defer(globals$torchWithoutDeepBind <- prevFlag)
+
+  # When Python is initialized and torch is absent, loading does not fail
+  importCalled <- FALSE
+  resMissing <- initializePythonBindings(
+    pyRequire = function(...) invisible(),
+    pyImport = function(...) {
+      importCalled <<- TRUE
+      stop("should not import torch when unavailable")
+    },
+    pyAvailable = function(initialize = FALSE) TRUE,
+    pyModuleAvailable = function(module) FALSE,
+    importDeepBind = function(quiet = FALSE) FALSE
+  )
+  expect_null(resMissing)
+  expect_false(importCalled)
+
+  # When Python is initialized and torch is available, DeepBind runs before pyImport
+  order <- character()
+  sentinel <- new.env(parent = emptyenv())
+  resPresent <- initializePythonBindings(
+    pyRequire = function(...) order <<- c(order, "require"),
+    pyImport = function(module, delay_load) {
+      order <<- c(order, paste0("import:", module))
+      sentinel
+    },
+    pyAvailable = function(initialize = FALSE) TRUE,
+    pyModuleAvailable = function(module) TRUE,
+    importDeepBind = function(quiet = FALSE) {
+      expect_true(quiet)
+      order <<- c(order, "deepbind")
+      TRUE
+    }
+  )
+  expect_identical(resPresent, sentinel)
+  expect_equal(order, c("require", "deepbind", "import:torch"))
+  expect_true(globals$torchWithoutDeepBind)
 })
 
 test_that("Python import failures include installation guidance", {
@@ -256,21 +307,7 @@ test_that("setEstimator checks the gradient clipping and deterministic settings"
   )
 })
 
-test_that("model settings reject an unknown search type and dropout outside [0, 1)", {
-  settings <- list(
-    ResNet = function(...) setResNet(...),
-    MultiLayerPerceptron = function(...) setMultiLayerPerceptron(...),
-    Transformer = function(...) setTransformer(...),
-    RealMLP = function(...) setRealMLP(...)
-  )
-  for (name in names(settings)) {
-    # a misspelled "random" ran the whole grid
-    expect_error(
-      suppressWarnings(settings[[name]](hyperParamSearch = "randon")),
-      'hyperParamSearch has incorrect value. It must be one of: "random", "grid"',
-      fixed = TRUE
-    )
-  }
+test_that("model settings reject dropout outside [0, 1)", {
   expect_error(setMultiLayerPerceptron(dropout = c(-1, 0.5)), "dropout needs to be >= 0")
   expect_error(setMultiLayerPerceptron(dropout = 1), "dropout needs to be < 1")
   expect_error(setResNet(hiddenDropout = c(0.1, 1)), "hiddenDropout needs to be < 1")

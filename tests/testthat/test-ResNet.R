@@ -9,7 +9,7 @@ resSet <- setResNet(
                                    weightDecay = c(1e-6),
                                    seed = 42,
                                    batchSize = 128,
-                                   epochs = 1),
+                                   epochs = 1)
   )
 
 test_that("setResNet works", {
@@ -37,7 +37,11 @@ delayedAssign("res2", quietly(PatientLevelPrediction::runPlp(
   saveDirectory = eunomiaResultsDirectory
 )))
 
-delayedAssign("eunomiaResultsDirectory", tempfile("ResNet"))
+delayedAssign("eunomiaResultsDirectory", local({
+  path <- tempfile("ResNet")
+  withr::defer(unlink(path, recursive = TRUE, force = TRUE), envir = testthat::teardown_env())
+  path
+}))
 
 # A smoke test that a DPLP model runs end to end on real data. What runPlp()
 # itself produces is PatientLevelPrediction's to test.
@@ -108,7 +112,7 @@ test_that("a residual layer works without dropout", {
   expect_equal(layer(torch$randn(3L, 4L))$shape[1], 4L)
 })
 
-test_that("setResNet() defaults to one model, which setDefaultResNet() gave", {
+test_that("setResNet() defaults to one model", {
   resnet <- setResNet()
   expect_length(candidates(resnet), 1)
   params <- resnet$param
@@ -121,13 +125,6 @@ test_that("setResNet() defaults to one model, which setDefaultResNet() gave", {
   expect_equal(params$sizeEmbedding, 256)
   expect_equal(resnet$settings$estimatorSettings$weightDecay, 1e-6)
   expect_equal(resnet$settings$estimatorSettings$epochs, 50)
-
-  expect_warning(
-    defaultResNet <- setDefaultResNet(),
-    "`setDefaultResNet()` is deprecated",
-    fixed = TRUE
-  )
-  expect_equal(defaultResNet$param, resnet$param)
 })
 
 

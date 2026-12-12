@@ -7,7 +7,9 @@
 saveLoadDeepEstimator()
 }
 \value{
-A list with \code{fileName}, \code{save} and \code{load}.
+A named list with \code{fileName} (\code{"model"}), \code{save} (function writing
+the model artifacts to disk), and \code{load} (function returning the model
+directory path).
 }
 \description{
 The save handler of the package's models for \code{PatientLevelPrediction}.

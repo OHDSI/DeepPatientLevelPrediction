@@ -1,6 +1,7 @@
 # Copyright 2022-2026 Observational Health Data Sciences and Informatics
 # SPDX-License-Identifier: Apache-2.0
 
+import contextlib
 import copy
 from dataclasses import dataclass, fields
 import inspect
@@ -47,6 +48,7 @@ class EstimatorConfig:
     grad_clip_norm: float | None = None
     deterministic: bool = False
     holdout_fraction: float = 0.1
+    verbose: bool = True
     init_strategy: Any = None
     finetune_model_path: str | None = None
     temporal_settings: dict | None = None
@@ -72,6 +74,7 @@ class EstimatorConfig:
         cfg.seed = 0 if cfg.seed is None else int(cfg.seed)
         cfg.device = cfg.device() if callable(cfg.device) else cfg.device
         cfg.deterministic = bool(cfg.deterministic)
+        cfg.verbose = bool(cfg.verbose)
         cfg.epochs = int(cfg.epochs)
         cfg.find_lr = bool(cfg.find_lr)
         cfg.learning_rate = 3e-4 if cfg.find_lr else float(cfg.learning_rate)
@@ -91,6 +94,51 @@ class EstimatorConfig:
         return cfg
 
 
+@contextlib.contextmanager
+def _determinism_context(enabled: bool):
+    """Apply PyTorch deterministic settings for the duration of a block and restore."""
+    prev_cudnn = torch.backends.cudnn.deterministic
+    prev_det = torch.are_deterministic_algorithms_enabled()
+    prev_warn = torch.is_deterministic_algorithms_warn_only_enabled()
+    prev_cublas = os.environ.get("CUBLAS_WORKSPACE_CONFIG")
+    try:
+        if enabled:
+            # deterministic cuBLAS needs a fixed workspace, set before CUDA starts
+            os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        torch.backends.cudnn.deterministic = enabled
+        # operations without a deterministic version warn instead of failing
+        torch.use_deterministic_algorithms(enabled, warn_only=True)
+        yield
+    finally:
+        torch.backends.cudnn.deterministic = prev_cudnn
+        torch.use_deterministic_algorithms(prev_det, warn_only=prev_warn)
+        if prev_cublas is None:
+            os.environ.pop("CUBLAS_WORKSPACE_CONFIG", None)
+        else:
+            os.environ["CUBLAS_WORKSPACE_CONFIG"] = prev_cublas
+
+
+def _capture_rng_state() -> dict[str, Any]:
+    state: dict[str, Any] = {
+        "python": random.getstate(),
+        "torch": torch.random.get_rng_state(),
+    }
+    if np is not None:
+        state["numpy"] = np.random.get_state()
+    if torch.cuda.is_available() and torch.cuda.is_initialized():
+        state["cuda"] = torch.cuda.get_rng_state_all()
+    return state
+
+
+def _restore_rng_state(state: dict[str, Any]) -> None:
+    random.setstate(state["python"])
+    torch.random.set_rng_state(state["torch"])
+    if np is not None and "numpy" in state:
+        np.random.set_state(state["numpy"])
+    if "cuda" in state:
+        torch.cuda.set_rng_state_all(state["cuda"])
+
+
 class Estimator:
     """
     A class that wraps around pytorch models.
@@ -101,17 +149,24 @@ class Estimator:
         self.config = cfg
         self.seed = cfg.seed
         self.device = cfg.device
-        torch.manual_seed(seed=self.seed)
-        random.seed(self.seed)
-        if np is not None:
-            np.random.seed(self.seed)
-
         self.deterministic = cfg.deterministic
-        self._configure_determinism()
+        self.verbose = cfg.verbose
 
-        init_strategy = create_init_strategy(cfg.init_strategy)
-        self.model = init_strategy.initialize(model, parameters)
-        self.model_spec = getattr(init_strategy, "resolved_spec", None)
+        caller_rng = _capture_rng_state()
+        try:
+            with _determinism_context(self.deterministic):
+                torch.manual_seed(seed=self.seed)
+                random.seed(self.seed)
+                if np is not None:
+                    np.random.seed(self.seed)
+
+                init_strategy = create_init_strategy(cfg.init_strategy)
+                self.model = init_strategy.initialize(model, parameters)
+                self.model_spec = getattr(init_strategy, "resolved_spec", None)
+                self.model.to(device=self.device)
+                self._fit_rng_state = _capture_rng_state()
+        finally:
+            _restore_rng_state(caller_rng)
 
         self.model_parameters = parameters["model_parameters"]
         self.estimator_settings = parameters["estimator_settings"]
@@ -128,8 +183,6 @@ class Estimator:
 
         self.accumulation_steps = cfg.accumulation_steps
         self.sub_batch_size = self.batch_size // self.accumulation_steps
-
-        self.model.to(device=self.device)
 
         self.init_output_bias = cfg.init_output_bias
         self.base_dropout = float(parameters["model_parameters"].get("dropout", 0.0))
@@ -159,7 +212,8 @@ class Estimator:
             training_settings.get("data_dependent_init_batches", 8)
         )
         self.data_dependent_init_done = False
-        self._log_model_training_configuration()
+        if self.verbose:
+            self._log_model_training_configuration()
 
         early_stopping = None
         if cfg.early_stopping is not None:
@@ -167,9 +221,11 @@ class Estimator:
                 "use_early_stopping", cfg.early_stopping.get("useEarlyStopping", True)
             )
             if use_es:
+                es_params = dict(cfg.early_stopping.get("params", {}))
+                es_params.setdefault("verbose", self.verbose)
                 early_stopping = {
                     **cfg.early_stopping,
-                    "params": dict(cfg.early_stopping.get("params", {})),
+                    "params": es_params,
                 }
 
         scheduler_cfg = None
@@ -214,16 +270,6 @@ class Estimator:
         self.best_epoch = None
         if cfg.compile:
             self.model = torch.compile(self.model, dynamic=False)
-
-    def _configure_determinism(self):
-        # These are settings of the whole Python process, so every estimator sets
-        # them, and one fit's choice does not carry over to the next.
-        if self.deterministic:
-            # deterministic cuBLAS needs a fixed workspace, set before CUDA starts
-            os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
-        torch.backends.cudnn.deterministic = self.deterministic
-        # operations without a deterministic version warn instead of failing
-        torch.use_deterministic_algorithms(self.deterministic, warn_only=True)
 
     def _log_model_training_configuration(self):
         if isinstance(self.model, BaseModel):
@@ -400,6 +446,16 @@ class Estimator:
         }
 
     def fit(self, dataset, test_dataset):
+        caller_rng = _capture_rng_state()
+        try:
+            with _determinism_context(self.deterministic):
+                _restore_rng_state(self._fit_rng_state)
+                self._fit_impl(dataset, test_dataset)
+                self._fit_rng_state = _capture_rng_state()
+        finally:
+            _restore_rng_state(caller_rng)
+
+    def _fit_impl(self, dataset, test_dataset):
         train_dataloader = self._train_dataloader(dataset)
         test_dataloader = DataLoader(
             dataset=test_dataset,
@@ -428,7 +484,8 @@ class Estimator:
             end_time = time.time()
             delta_time = end_time - start_time
             lr = self.optimizer.param_groups[0]["lr"]
-            self.print_progress(scores, training_loss, delta_time, epoch)
+            if self.verbose:
+                self.print_progress(scores, training_loss, delta_time, epoch)
             if self.scheduler is not None:
                 self.scheduler.step(scores["metric"])
             all_scores.append(scores)
@@ -441,10 +498,11 @@ class Estimator:
                     self._keep_best_checkpoint(model_state_dict, all_scores, epoch)
                     trained_epochs[epoch] = epoch
                 if self.early_stopper.early_stop:
-                    print("Early stopping, validation metric stopped improving")
-                    print(
-                        f"Average time per epoch was: {torch.mean(torch.as_tensor(times)).item():.2f} seconds"
-                    )
+                    if self.verbose:
+                        print("Early stopping, validation metric stopped improving")
+                        print(
+                            f"Average time per epoch was: {torch.mean(torch.as_tensor(times)).item():.2f} seconds"
+                        )
                     self.finish_fit(
                         all_scores, model_state_dict, trained_epochs, learning_rates
                     )
@@ -452,9 +510,10 @@ class Estimator:
             else:
                 self._keep_best_checkpoint(model_state_dict, all_scores, epoch)
                 trained_epochs[epoch] = epoch
-        print(
-            f"Average time per epoch was: {torch.mean(torch.as_tensor(times)).item()} seconds"
-        )
+        if self.verbose:
+            print(
+                f"Average time per epoch was: {torch.mean(torch.as_tensor(times)).item()} seconds"
+            )
         self.finish_fit(all_scores, model_state_dict, trained_epochs, learning_rates)
         return
 
@@ -463,7 +522,7 @@ class Estimator:
         num_observations = 0
         self.model.train()
         self.optimizer.zero_grad()
-        for batch in tqdm(dataloader):
+        for batch in tqdm(dataloader, disable=not self.verbose):
             self._apply_step_hparams()
             split_batch = self.split_batch(batch)
             accumulated_loss = 0
@@ -491,7 +550,7 @@ class Estimator:
             predictions = list()
             targets = list()
             self.model.eval()
-            for batch in tqdm(dataloader):
+            for batch in tqdm(dataloader, disable=not self.verbose):
                 split_batch = self.split_batch(batch)
                 for sub_batch in split_batch:
                     sub_batch = batch_to_device(sub_batch, device=self.device)
@@ -540,16 +599,18 @@ class Estimator:
             "auc": scores[best_epoch_index]["auc"],
         }
         metric_name = self.metric["name"] if self.metric else "auc"
-        print(f"Loaded best model (based on {metric_name}) from epoch {self.best_epoch}")
-        print(f"ValLoss: {self.best_score['loss']}")
-        print(f"valAUC: {self.best_score['auc']}")
+        if self.verbose:
+            print(f"Loaded best model (based on {metric_name}) from epoch {self.best_epoch}")
+            print(f"ValLoss: {self.best_score['loss']}")
+            print(f"valAUC: {self.best_score['auc']}")
         if (
             self.metric
             and self.metric["name"] != "auc"
             and self.metric["name"] != "loss"
         ):
             self.best_score[self.metric["name"]] = scores[best_epoch_index]["metric"]
-            print(f"{self.metric['name']}: {self.best_score[self.metric['name']]}")
+            if self.verbose:
+                print(f"{self.metric['name']}: {self.best_score[self.metric['name']]}")
         return
 
     def print_progress(self, scores, training_loss, delta_time, current_epoch):
@@ -600,12 +661,13 @@ class Estimator:
             batch_size=self.sub_batch_size,
         )
 
-    def predict_proba(self, dataset):
+    def predict_proba(self, dataset, verbose: bool | None = None):
         return run_predict_proba(
             model=self.model,
             dataset=dataset,
             batch_size=self.sub_batch_size,
             device=self.device,
+            verbose=self.verbose if verbose is None else bool(verbose),
         )
 
     def predict(self, dataset, threshold=None):

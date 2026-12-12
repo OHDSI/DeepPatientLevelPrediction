@@ -12,10 +12,7 @@ setResNet(
   hiddenDropout = 0.4,
   sizeEmbedding = 256,
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-06, device =
-    "cpu", batchSize = 1024, epochs = 50, seed = NULL),
-  hyperParamSearch = NULL,
-  randomSample = NULL,
-  randomSampleSeed = NULL
+    "cpu", batchSize = 1024, epochs = 50, seed = NULL)
 )
 }
 \arguments{
@@ -35,39 +32,32 @@ each residual layer.}
 \item{sizeEmbedding}{Embedding dimension.}
 
 \item{estimatorSettings}{Estimator settings created by \code{\link[=setEstimator]{setEstimator()}}.}
-
-\item{hyperParamSearch, randomSample, randomSampleSeed}{Deprecated. Set the
-search with \code{hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()} in \code{runPlp()}. A
-random search given with these is still drawn from the combinations when
-the settings are created.}
 }
 \value{
-A \code{modelSettings} object for use with \code{PatientLevelPrediction}.
+A \code{modelSettings} S3 list for use with \code{PatientLevelPrediction},
+containing \code{param} (the hyperparameter grid) and \code{settings} (the model
+class, estimator settings, and \code{PatientLevelPrediction} interface hooks).
 }
 \description{
 Creates model and hyperparameter-search settings for a residual network.
 }
 \details{
-The architecture is based on
-\href{https://arxiv.org/abs/2106.11959}{Gorishniy et al. (2021)}.
-
 The defaults define one model, selected for patient-level prediction tasks.
 To search hyperparameters, give several values; \code{PatientLevelPrediction}
-searches them as its hyperparameter settings say. The example shows the
-search space that the package used to search by default.
+searches them according to its \code{hyperparameterSettings}.
 }
 \examples{
 # one model, with the default hyperparameters
 resnetSettings <- setResNet()
 
-# a search space of 154,880 combinations
+# a hyperparameter search space (use random search in runPlp() for larger grids)
 resnetSearch <- setResNet(
-  numLayers = 1:8,
-  sizeHidden = 2^(6:10),
-  hiddenFactor = 1:4,
-  residualDropout = seq(0, 0.5, 0.05),
-  hiddenDropout = seq(0, 0.5, 0.05),
-  sizeEmbedding = 2^(6:9),
+  numLayers = c(2, 4, 6),
+  sizeHidden = c(128, 256, 512),
+  hiddenFactor = c(1, 2),
+  residualDropout = c(0.1, 0.2),
+  hiddenDropout = c(0.2, 0.4),
+  sizeEmbedding = c(128, 256),
   estimatorSettings = setEstimator(
     learningRate = "auto",
     weightDecay = c(1e-6, 1e-3),
@@ -75,9 +65,13 @@ resnetSearch <- setResNet(
     epochs = 30
   )
 )
-# fit a random search of 100 of its combinations with
+# fit a random search of its combinations with
 # PatientLevelPrediction::runPlp(..., hyperparameterSettings =
 #   PatientLevelPrediction::createHyperparameterSettings(
-#     search = "random", sampleSize = 100, randomSeed = 42
+#     search = "random", sampleSize = 50, randomSeed = 42
 #   ))
+}
+\references{
+Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep
+Learning Models for Tabular Data. \doi{10.48550/arXiv.2106.11959}.
 }

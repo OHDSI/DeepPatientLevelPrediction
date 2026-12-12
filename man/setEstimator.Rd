@@ -19,11 +19,11 @@ setEstimator(
   metric = "auc",
   accumulationSteps = NULL,
   seed = NULL,
-  trainValidationSplit = NULL,
   initOutputBias = TRUE,
   gradClipNorm = NULL,
   deterministic = FALSE,
-  holdoutFraction = 0.1
+  holdoutFraction = 0.1,
+  verbose = TRUE
 )
 }
 \arguments{
@@ -64,10 +64,6 @@ gradients, or a function evaluated when training begins.}
 \item{seed}{Random seed used to initialize the model. A seed is generated
 when this is \code{NULL}.}
 
-\item{trainValidationSplit}{Deprecated. To score each hyperparameter
-candidate on one validation fold instead of cross-validating it, use
-\code{PatientLevelPrediction::createHyperparameterSettings(validation = "trainValidation")} in \code{runPlp()}.}
-
 \item{initOutputBias}{Whether to start the bias of the output layer at the
 log-odds of the outcome rate in the training data, so that the first
 predictions match the outcome rate instead of 50\%. Without it, models for
@@ -92,9 +88,18 @@ that have no deterministic version give a warning.}
 by outcome, to choose the best epoch and to stop early. Each fit, in the
 hyperparameter search and of the final model, holds out its own rows and
 is trained on the rest.}
+
+\item{verbose}{Whether to print training progress and progress bars during
+fitting and learning-rate search. To also silence dataset preparation and
+prediction progress bars, set \code{options(DeepPatientLevelPrediction.verbose = FALSE)}.}
 }
 \value{
-A list of estimator settings used by the model-setting functions.
+A named list of estimator settings (including \code{learningRate},
+\code{weightDecay}, \code{batchSize}, \code{epochs}, \code{device}, \code{earlyStopping},
+\code{compile}, \code{findLR}, \code{metric}, \code{accumulationSteps}, \code{seed},
+\code{initOutputBias}, \code{gradClipNorm}, \code{deterministic}, \code{holdoutFraction},
+\code{verbose}, delayed Python objects \code{optimizer}, \code{criterion}, \code{scheduler},
+and \code{paramsToTune}) for use by the model-setting functions.
 }
 \description{
 Creates settings controlling optimization, model fitting, and model

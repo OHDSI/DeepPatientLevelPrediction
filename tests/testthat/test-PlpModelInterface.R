@@ -24,34 +24,6 @@ test_that("model settings are in PatientLevelPrediction's layout", {
   expect_length(PatientLevelPrediction::listCartesian(settings$param), 4)
 })
 
-test_that("the deprecated search arguments still draw a random search", {
-  expect_warning(
-    settings <- setMultiLayerPerceptron(
-      numLayers = 1:4, sizeHidden = c(4, 8), randomSample = 3, randomSampleSeed = 1
-    ),
-    "`hyperParamSearch`, `randomSample` and `randomSampleSeed` are deprecated"
-  )
-  # PatientLevelPrediction fits drawn candidates as they are
-  expect_length(settings$param, 3)
-  expect_null(names(settings$param))
-  expect_equal(
-    settings$param,
-    suppressWarnings(setMultiLayerPerceptron(
-      numLayers = 1:4, sizeHidden = c(4, 8), randomSample = 3, randomSampleSeed = 1
-    ))$param
-  )
-  # more samples than combinations use each combination once
-  expect_length(suppressWarnings(setMultiLayerPerceptron(
-    numLayers = 1:2, hyperParamSearch = "random", randomSample = 100
-  ))$param, 2)
-  grid <- suppressWarnings(setMultiLayerPerceptron(numLayers = 1:2, hyperParamSearch = "grid"))
-  expect_equal(grid$param$numLayers, 1:2)
-  expect_error(
-    suppressWarnings(setMultiLayerPerceptron(hyperParamSearch = "rnadom")),
-    "hyperParamSearch has incorrect value"
-  )
-})
-
 test_that("settings with very many combinations give a warning", {
   expect_warning(
     setResNet(
@@ -87,6 +59,7 @@ test_that("the held-out rows are a stratified fraction of the training rows", {
   expect_equal(sum(rare[1:20]), 2)
   # at least one row, and never all of them
   expect_equal(sum(holdoutRows(c(0, 0, 1), fraction = 0.1, seed = 1)), 1)
+  expect_no_warning(holdoutRows(outcomes, fraction = 0.1, seed = NULL))
   expect_error(holdoutRows(1, fraction = 0.5, seed = 1), "too small")
 })
 
@@ -117,16 +90,17 @@ test_that("a candidate becomes model parameters and estimator settings", {
   )
 })
 
-test_that("setEstimator checks the holdout and deprecates trainValidationSplit", {
+test_that("setEstimator checks the holdout and verbose settings", {
   expect_equal(setEstimator()$holdoutFraction, 0.1)
   expect_equal(setEstimator(holdoutFraction = 0.2)$holdoutFraction, 0.2)
   for (fraction in list(0, 1, -0.1, c(0.1, 0.2), NA_real_)) {
     expect_error(setEstimator(holdoutFraction = fraction), "between 0 and 1")
   }
-  expect_warning(
-    setEstimator(trainValidationSplit = TRUE),
-    "`trainValidationSplit` is deprecated"
-  )
+  expect_true(setEstimator()$verbose)
+  expect_false(setEstimator(verbose = FALSE)$verbose)
+  for (verbose in list(NA, c(TRUE, FALSE))) {
+    expect_error(setEstimator(verbose = verbose), "verbose must be TRUE or FALSE")
+  }
 })
 
 test_that("memory cleanup leaves tensors that are still in use intact", {
@@ -238,22 +212,4 @@ test_that("PatientLevelPrediction fits the models and records its settings", {
     c("Train", "TrainValidation")
   )
   expect_equal(attr(fitted, "modelType"), "binary")
-})
-
-test_that("fitEstimator() is deprecated and fits through PatientLevelPrediction", {
-  skip_if_no_python()
-  expect_warning(
-    fitted <- quietly(fitEstimator(
-      simTrainData$Train,
-      modelSettings = setMultiLayerPerceptron(
-        numLayers = 1, sizeHidden = 4, dropout = 0, sizeEmbedding = 4,
-        estimatorSettings = quickEstimator()
-      ),
-      analysisId = "deprecated",
-      analysisPath = withr::local_tempdir()
-    )),
-    "`fitEstimator()` is deprecated",
-    fixed = TRUE
-  )
-  expect_s3_class(fitted, "plpModel")
 })

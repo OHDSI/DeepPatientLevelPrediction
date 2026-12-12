@@ -2,30 +2,16 @@
 title: "Building Deep Learning Models"
 author: "Jenna Reps, Egill Fridgeirsson, Chungsoo Kim, Henrik John, Seng Chan You, Xiaoyong Pan"
 date: '`r Sys.Date()`'
-header-includes:
-  - \usepackage{fancyhdr}
-  - \pagestyle{fancy}
-  - \fancyhead{}
-  - \fancyfoot[LE,RO]{\thepage}
-  - \renewcommand{\headrulewidth}{0.4pt}
-  - \renewcommand{\footrulewidth}{0.4pt}
-  - \fancyfoot[CO,CE]{PatientLevelPrediction Package Version `r  utils::packageVersion("PatientLevelPrediction")`}
-  - \fancyfoot[CO,CE]{DeepPatientLevelPrediction Package Version `r  utils::packageVersion("DeepPatientLevelPrediction")`}
-output:
-  html_document:
-    number_sections: yes
-    toc: yes
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteIndexEntry{Building Deep Learning Models}
+  %\VignetteEncoding{UTF-8}
 editor_options:
   markdown:
     wrap: 72
 ---
 
-```{=html}
-<!--
-%\VignetteEngine{knitr::rmarkdown}
-%\VignetteIndexEntry{Building Deep Learning Models}
--->
-```
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 ```
@@ -582,7 +568,7 @@ TransformerResult <- PatientLevelPrediction::runPlp(
 Considerable work has been dedicated to providing the
 `DeepPatientLevelPrediction` package.
 
-```{r tidy=TRUE,eval=TRUE}
+```{r}
 citation("DeepPatientLevelPrediction")
 ```
 

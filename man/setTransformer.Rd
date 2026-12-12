@@ -17,10 +17,7 @@ setTransformer(
   temporalSettings = list(positionalEncoding = list(name = "SinusoidalPE", dropout =
     0.1), maxSequenceLength = 256, truncation = "tail", timeTokens = TRUE),
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-04, batchSize
-    = 512, epochs = 10, seed = NULL, device = "cpu"),
-  hyperParamSearch = NULL,
-  randomSample = NULL,
-  randomSampleSeed = NULL
+    = 512, epochs = 10, seed = NULL, device = "cpu")
 )
 }
 \arguments{
@@ -51,24 +48,20 @@ than its \code{name}, are passed to the encoding and may be written in camelCase
 options the encoding does not take give a warning.}
 
 \item{estimatorSettings}{Estimator settings created by \code{\link[=setEstimator]{setEstimator()}}.}
-
-\item{hyperParamSearch, randomSample, randomSampleSeed}{Deprecated. Set the
-search with \code{hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()} in \code{runPlp()}. A
-random search given with these is still drawn from the combinations when
-the settings are created.}
 }
 \value{
-A \code{modelSettings} object. Temporal settings are stored in its
-\code{settings}.
+A \code{modelSettings} S3 list for use with \code{PatientLevelPrediction},
+containing \code{param} (the hyperparameter grid) and \code{settings} (the model
+class, estimator settings, optional \code{temporalSettings}, and
+\code{PatientLevelPrediction} interface hooks).
 }
 \description{
 Creates model and hyperparameter-search settings for either a non-temporal
 or temporal transformer.
 }
 \details{
-The non-temporal architecture is based on
-\href{https://arxiv.org/abs/2106.11959}{Gorishniy et al. (2021)}. For temporal
-data, positional encoding can be configured through \code{temporalSettings}.
+For temporal data, positional encoding can be configured through
+\code{temporalSettings}.
 }
 \examples{
 transformerSettings <- setTransformer(
@@ -92,4 +85,8 @@ temporalSettings <- setTransformer(
   )
 )
 
+}
+\references{
+Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep
+Learning Models for Tabular Data. \doi{10.48550/arXiv.2106.11959}.
 }

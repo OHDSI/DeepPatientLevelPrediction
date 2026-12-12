@@ -30,8 +30,10 @@
 #' @param map Unused; the mapping of a fine-tuned model comes from `settings`.
 #' @param settings The `settings` of the model settings.
 #'
-#' @return A list with the dataset in `dataMatrix`, the `labels` and the
-#'   covariate reference in `covariateRef`.
+#' @return A named list with `dataMatrix` (a `deepData` object wrapping the
+#'   prepared PyTorch dataset), `labels` (the training cohort labels data
+#'   frame), and `covariateRef` (the covariate reference data frame ordered by
+#'   `columnId`).
 #' @keywords internal
 #' @export
 prepareDeepData <- function(trainData, map = NULL, settings) {
@@ -105,7 +107,8 @@ torchDataset <- function(data) {
 #' @param hyperParameters A named list with one value per hyperparameter.
 #' @param settings The `settings` of the model settings.
 #'
-#' @return The fitted Python estimator.
+#' @return The fitted Python `Estimator` object (`python.builtin.object`) for
+#'   the candidate hyperparameters.
 #' @keywords internal
 #' @export
 trainDeepEstimator <- function(dataMatrix, labels, hyperParameters, settings) {
@@ -151,8 +154,7 @@ fitEstimatorOnRows <- function(parameters, fitData, holdoutData) {
     parameters$estimatorSettings$findLR <- FALSE
   }
   estimator <- createEstimator(parameters)
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
-  reticulate::import_from_path("Estimator", path = path)$fit_estimator(
+  .importPythonModule("Estimator")$fit_estimator(
     estimator, fitData, holdoutData
   )
   estimator
@@ -162,8 +164,8 @@ fitEstimatorOnRows <- function(parameters, fitData, holdoutData) {
 # of the patients with and of those without the outcome. Each outcome with at
 # least two patients is in both parts, because the AUC needs both outcomes.
 holdoutRows <- function(outcomes, fraction, seed) {
-  holdout <- logical(length(outcomes))
-  withr::with_seed(seed, {
+  sampleHoldout <- function() {
+    holdout <- logical(length(outcomes))
     for (outcome in sort(unique(outcomes))) {
       rows <- which(outcomes == outcome)
       size <- if (length(rows) < 2) 0 else max(1, round(length(rows) * fraction))
@@ -172,7 +174,13 @@ holdoutRows <- function(outcomes, fraction, seed) {
     if (!any(holdout)) {
       holdout[sample.int(length(outcomes), 1)] <- TRUE
     }
-  })
+    holdout
+  }
+  holdout <- if (is.null(seed)) {
+    sampleHoldout()
+  } else {
+    withr::with_seed(seed, sampleHoldout())
+  }
   if (all(holdout)) {
     stop("The training data is too small to hold out rows for early stopping")
   }
@@ -265,7 +273,9 @@ modelArtifactFiles <- function(modelDir) {
 #' folder, and `loadPlpModel()` gives the path of that folder, which
 #' [predictDeepEstimator()] reads.
 #'
-#' @return A list with `fileName`, `save` and `load`.
+#' @return A named list with `fileName` (`"model"`), `save` (function writing
+#'   the model artifacts to disk), and `load` (function returning the model
+#'   directory path).
 #' @keywords internal
 #' @export
 saveLoadDeepEstimator <- function() {

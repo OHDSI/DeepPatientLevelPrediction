@@ -46,10 +46,6 @@
 #'   gradients, or a function evaluated when training begins.
 #' @param seed Random seed used to initialize the model. A seed is generated
 #'   when this is `NULL`.
-#' @param trainValidationSplit Deprecated. To score each hyperparameter
-#'   candidate on one validation fold instead of cross-validating it, use
-#'   `PatientLevelPrediction::createHyperparameterSettings(validation =
-#'   "trainValidation")` in `runPlp()`.
 #' @param initOutputBias Whether to start the bias of the output layer at the
 #'   log-odds of the outcome rate in the training data, so that the first
 #'   predictions match the outcome rate instead of 50%. Without it, models for
@@ -71,8 +67,17 @@
 #'   by outcome, to choose the best epoch and to stop early. Each fit, in the
 #'   hyperparameter search and of the final model, holds out its own rows and
 #'   is trained on the rest.
+#' @param verbose Whether to print training progress and progress bars during
+#'   fitting and learning-rate search. To also silence dataset preparation and
+#'   prediction progress bars, set `options(DeepPatientLevelPrediction.verbose =
+#'   FALSE)`.
 #'
-#' @return A list of estimator settings used by the model-setting functions.
+#' @return A named list of estimator settings (including `learningRate`,
+#'   `weightDecay`, `batchSize`, `epochs`, `device`, `earlyStopping`,
+#'   `compile`, `findLR`, `metric`, `accumulationSteps`, `seed`,
+#'   `initOutputBias`, `gradClipNorm`, `deterministic`, `holdoutFraction`,
+#'   `verbose`, delayed Python objects `optimizer`, `criterion`, `scheduler`,
+#'   and `paramsToTune`) for use by the model-setting functions.
 #'
 #' @examples
 #' estimatorSettings <- setEstimator(
@@ -103,11 +108,11 @@ setEstimator <- function(
     metric = "auc",
     accumulationSteps = NULL,
     seed = NULL,
-    trainValidationSplit = NULL,
     initOutputBias = TRUE,
     gradClipNorm = NULL,
     deterministic = FALSE,
-    holdoutFraction = 0.1) {
+    holdoutFraction = 0.1,
+    verbose = TRUE) {
   checkIsClass(learningRate, c("numeric", "character"))
   if (inherits(learningRate, "character") && learningRate != "auto") {
     stop(paste0(
@@ -125,16 +130,6 @@ setEstimator <- function(
   checkIsClass(compile, "logical")
   checkIsClass(metric, c("character", "list"))
   checkIsClass(seed, c("numeric", "integer", "NULL"))
-  if (!is.null(trainValidationSplit)) {
-    warning(
-      "`trainValidationSplit` is deprecated and ignored. To score each ",
-      "hyperparameter candidate on one validation fold, use ",
-      "`hyperparameterSettings = PatientLevelPrediction::",
-      "createHyperparameterSettings(validation = \"trainValidation\")` in ",
-      "`runPlp()`.",
-      call. = FALSE
-    )
-  }
   checkIsClass(holdoutFraction, "numeric")
   if (length(holdoutFraction) != 1 || !is.finite(holdoutFraction) ||
     holdoutFraction <= 0 || holdoutFraction >= 1) {
@@ -148,6 +143,10 @@ setEstimator <- function(
   checkIsClass(deterministic, "logical")
   if (length(deterministic) != 1 || is.na(deterministic)) {
     stop("deterministic must be TRUE or FALSE")
+  }
+  checkIsClass(verbose, "logical")
+  if (length(verbose) != 1 || is.na(verbose)) {
+    stop("verbose must be TRUE or FALSE")
   }
   if (!is.null(accumulationSteps) && !is.function(accumulationSteps)) {
     checkHigher(accumulationSteps, 0)
@@ -182,7 +181,8 @@ setEstimator <- function(
     initOutputBias = initOutputBias,
     gradClipNorm = gradClipNorm,
     deterministic = deterministic,
-    holdoutFraction = holdoutFraction
+    holdoutFraction = holdoutFraction,
+    verbose = verbose
   )
   estimatorSettings$optimizer <- delaySetting(rlang::enquo(optimizer))
   estimatorSettings$criterion <- delaySetting(rlang::enquo(criterion))
@@ -223,45 +223,6 @@ isDelayedNull <- function(setting) {
   rlang::quo_is_null(quosure)
 }
 
-#' Fit a Deep Learning Estimator
-#'
-#' Deprecated: `PatientLevelPrediction` fits the package's models through its
-#' model interface. Use `PatientLevelPrediction::fitPlp()`, or `runPlp()`.
-#'
-#' @param trainData A prepared training-data object produced by
-#'   `PatientLevelPrediction`.
-#' @param modelSettings A `modelSettings` object created by one of this
-#'   package's model-setting functions.
-#' @param analysisId Identifier for the analysis.
-#' @param analysisPath Directory for the analysis.
-#' @param hyperparameterSettings Hyperparameter settings from
-#'   `PatientLevelPrediction::createHyperparameterSettings()`.
-#' @param ... Unused.
-#'
-#' @return A `plpModel` object.
-#' @keywords internal
-#' @export
-fitEstimator <- function(
-    trainData,
-    modelSettings,
-    analysisId,
-    analysisPath,
-    hyperparameterSettings = NULL,
-    ...) {
-  warning(
-    "`fitEstimator()` is deprecated. Use `PatientLevelPrediction::fitPlp()`.",
-    call. = FALSE
-  )
-  PatientLevelPrediction::fitPlp(
-    trainData = trainData,
-    modelSettings = modelSettings,
-    hyperparameterSettings = hyperparameterSettings %||%
-      PatientLevelPrediction::createHyperparameterSettings(),
-    analysisId = analysisId,
-    analysisPath = analysisPath
-  )
-}
-
 #' Predict with a Deep Learning Estimator
 #'
 #' Applies a fitted deep learning model to patient-level prediction data. This
@@ -274,11 +235,11 @@ fitEstimator <- function(
 #'   rows of the data that [prepareDeepData()] prepared.
 #' @param cohort A data frame containing the row identifiers to score.
 #'
-#' @return A data frame containing the input cohort columns and predicted
-#'   values in the `value` column.
+#' @return A data frame containing the input `cohort` columns with predicted
+#'   probabilities in the `value` column and a `metaData` attribute recording
+#'   `modelType`.
 #'
-#' @examplesIf rlang::is_installed("FeatureExtraction")
-#' \dontrun{
+#' @examplesIf reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch") && rlang::is_installed("FeatureExtraction")
 #' # Requires FeatureExtraction and the package's Python dependencies,
 #' # including PyTorch.
 #' # See vignette("Installing") for setup instructions.
@@ -342,7 +303,6 @@ fitEstimator <- function(
 #' Andromeda::close(splitData$Train$covariateData)
 #' Andromeda::close(plpData$covariateData)
 #' unlink(analysisPath, recursive = TRUE)
-#' }
 #'
 #' @export
 predictDeepEstimator <- function(plpModel, data, cohort) {
@@ -367,14 +327,13 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
   predictor <- NULL
   temporalSettings <- settings$temporalSettings
   if (is.character(plpModel$model)) {
-    path <- system.file("python", package = "DeepPatientLevelPrediction")
     device <- settings$estimatorSettings$device
     if (inherits(device, "delayed") || is.function(device)) {
       device <- device()
     }
     fallbackModelType <- modelSettings$settings$modelClass %||%
       modelSettings$modelType
-    predictor <- reticulate::import_from_path("Predictor", path = path)$Predictor$load(
+    predictor <- .importPythonModule("Predictor")$Predictor$load(
       plpModel$model,
       device = device,
       fallback_model_type = fallbackModelType
@@ -402,8 +361,9 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
 
   # get predictions
   prediction <- cohort
+  verbose <- isTRUE(getOption("DeepPatientLevelPrediction.verbose", TRUE))
   if (!is.null(predictor)) {
-    predictions <- predictor$predict_proba(data)
+    predictions <- predictor$predict_proba(data, verbose = verbose)
   } else {
     predictions <- plpModel$model$predict_proba(data)
   }
@@ -448,12 +408,11 @@ evalEstimatorSettings <- function(estimatorSettings) {
 }
 
 createEstimator <- function(parameters) {
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
-  model <- reticulate::import_from_path("Predictor", path = path)$resolve_model_class(
+  model <- .importPythonModule("Predictor")$resolve_model_class(
     parameters$modelParameters$modelType
   )
 
-  estimator <- reticulate::import_from_path("Estimator", path = path)$Estimator
+  estimator <- .importPythonModule("Estimator")$Estimator
 
   parameters$estimatorSettings$paramsToTune <- NULL
   parameters$modelParameters <- camelCaseToSnakeCaseNames(
@@ -492,8 +451,7 @@ isOutOfMemoryError <- function(e) {
 releaseFailedTrial <- function() {
   reticulate::py_clear_last_error()
   invisible(gc())
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
-  reticulate::import_from_path("gpu_memory_cleanup", path = path)$memory_cleanup()
+  .importPythonModule("gpu_memory_cleanup")$memory_cleanup()
   invisible(NULL)
 }
 

@@ -666,7 +666,7 @@ test_that("gradient clipping limits the gradient norm of each optimizer step", {
   expect_equal(weightAfterOneStep(grad_clip_norm = 0.5), -0.5, tolerance = 1e-5)
 })
 
-test_that("each estimator sets deterministic training on or off", {
+test_that("each estimator scopes deterministic training and restores global state", {
   skip_if_no_python()
   py <- toyPython()
   Estimator <- importModule("Estimator")$Estimator
@@ -678,16 +678,71 @@ test_that("each estimator sets deterministic training on or off", {
     if (is.null(previousConfig)) os$environ$pop("CUBLAS_WORKSPACE_CONFIG", NULL)
   })
 
-  py$toy_estimator(Estimator, deterministic = TRUE)
-  expect_true(torch$are_deterministic_algorithms_enabled())
-  expect_true(torch$is_deterministic_algorithms_warn_only_enabled())
-  expect_true(torch$backends$cudnn$deterministic)
-  expect_false(is.null(os$environ$get("CUBLAS_WORKSPACE_CONFIG")))
+  # Ensure deterministic settings are active during fit() and restored afterward
+  stateCheck <- reticulate::py_run_string("
+def observe_during_fit(estimator_cls, toy_model_cls, toy_data_cls, deterministic):
+    import os
+    import torch
+    observed = {}
+    class ObservingModel(toy_model_cls):
+        def forward(self, x):
+            observed['det'] = torch.are_deterministic_algorithms_enabled()
+            observed['warn'] = torch.is_deterministic_algorithms_warn_only_enabled()
+            observed['cudnn'] = torch.backends.cudnn.deterministic
+            observed['cublas'] = os.environ.get('CUBLAS_WORKSPACE_CONFIG')
+            return super().forward(x)
+    est = estimator_cls(
+        ObservingModel,
+        {
+            'model_parameters': {},
+            'estimator_settings': dict(
+                device='cpu', find_lr=False, learning_rate=0.1, batch_size=2,
+                epochs=1, optimizer=torch.optim.SGD,
+                criterion=torch.nn.BCEWithLogitsLoss, metric='loss',
+                deterministic=deterministic, verbose=False
+            ),
+        },
+    )
+    data = toy_data_cls([1.0, 2.0, 3.0, 4.0], [0.0, 1.0, 0.0, 1.0])
+    est.fit(data, data)
+    return observed
+", local = TRUE)
 
-  # the setting is for the whole process, so the next fit must not inherit it
-  py$toy_estimator(Estimator)
+  torch$use_deterministic_algorithms(FALSE)
+  torch$backends$cudnn$deterministic <- FALSE
+  if (is.null(previousConfig)) os$environ$pop("CUBLAS_WORKSPACE_CONFIG", NULL)
+
+  obsTrue <- stateCheck$observe_during_fit(Estimator, py$ToyModel, py$ToyData, TRUE)
+  expect_true(obsTrue$det)
+  expect_true(obsTrue$warn)
+  expect_true(obsTrue$cudnn)
+  expect_false(is.null(obsTrue$cublas))
+
+  # Global state is restored once fit() returns
   expect_false(torch$are_deterministic_algorithms_enabled())
   expect_false(torch$backends$cudnn$deterministic)
+  if (is.null(previousConfig)) {
+    expect_null(os$environ$get("CUBLAS_WORKSPACE_CONFIG"))
+  }
+
+  # And a non-deterministic fit turns determinism off during fit() even if enabled outside
+  torch$use_deterministic_algorithms(TRUE, warn_only = TRUE)
+  torch$backends$cudnn$deterministic <- TRUE
+  obsFalse <- stateCheck$observe_during_fit(Estimator, py$ToyModel, py$ToyData, FALSE)
+  expect_false(obsFalse$det)
+  expect_false(obsFalse$cudnn)
+  expect_true(torch$are_deterministic_algorithms_enabled())
+  expect_true(torch$backends$cudnn$deterministic)
+})
+
+test_that("verbose = FALSE silences training, dataset, and prediction output", {
+  skip_if_no_python()
+  py <- toyPython()
+  Estimator <- importModule("Estimator")$Estimator
+  data <- py$ToyData(c(1, 2, 3, 4), c(0, 1, 0, 1))
+  est <- py$toy_estimator(Estimator, epochs = 1L, verbose = FALSE)
+  out <- capture.output(est$fit(data, data))
+  expect_length(out, 0)
 })
 
 test_that("AUC gives half credit to tied scores", {

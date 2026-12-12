@@ -16,8 +16,9 @@ rows of the data that \code{\link[=prepareDeepData]{prepareDeepData()}} prepared
 \item{cohort}{A data frame containing the row identifiers to score.}
 }
 \value{
-A data frame containing the input cohort columns and predicted
-values in the \code{value} column.
+A data frame containing the input \code{cohort} columns with predicted
+probabilities in the \code{value} column and a \code{metaData} attribute recording
+\code{modelType}.
 }
 \description{
 Applies a fitted deep learning model to patient-level prediction data. This
@@ -25,8 +26,7 @@ is the \code{predict} hook of the package's models for \code{PatientLevelPredict
 which also predicts with saved models.
 }
 \examples{
-\dontshow{if (rlang::is_installed("FeatureExtraction")) withAutoprint(\{ # examplesIf}
-\dontrun{
+\dontshow{if (reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch") && rlang::is_installed("FeatureExtraction")) withAutoprint(\{ # examplesIf}
 # Requires FeatureExtraction and the package's Python dependencies,
 # including PyTorch.
 # See vignette("Installing") for setup instructions.
@@ -90,6 +90,5 @@ Andromeda::close(splitData$Test$covariateData)
 Andromeda::close(splitData$Train$covariateData)
 Andromeda::close(plpData$covariateData)
 unlink(analysisPath, recursive = TRUE)
-}
 \dontshow{\}) # examplesIf}
 }

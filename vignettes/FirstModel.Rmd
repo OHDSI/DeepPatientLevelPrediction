@@ -2,27 +2,13 @@
 title: "Developing your first DeepPLP model"
 author: "Egill Fridgeirsson"
 date: '`r Sys.Date()`'
-header-includes:
-  - \usepackage{fancyhdr}
-  - \pagestyle{fancy}
-  - \fancyhead{}
-  - \fancyfoot[CO,CE]{PatientLevelPrediction Package Version `r  utils::packageVersion("PatientLevelPrediction")`}
-  - \fancyfoot[CO,CE]{DeepPatientLevelPrediction Package Version `r  utils::packageVersion("DeepPatientLevelPrediction")`}
-  - \fancyfoot[LE,RO]{\thepage}
-  - \renewcommand{\headrulewidth}{0.4pt}
-  - \renewcommand{\footrulewidth}{0.4pt}
-output:
-  html_document:
-    number_sections: yes
-    toc: yes
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteIndexEntry{Developing your first DeepPLP model}
+  %\VignetteEncoding{UTF-8}
 ---
 
-```{=html}
-<!--
-%\VignetteEngine{knitr::rmarkdown}
-%\VignetteIndexEntry{Developing your first DeepPLP model}
--->
-```
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 ```
@@ -145,7 +131,7 @@ Congratulations you have just developed your first deep learning model!
 
 Considerable work has been dedicated to providing the `DeepPatientLevelPrediction` package.
 
-```{r tidy=TRUE,eval=TRUE}
+```{r}
 citation("DeepPatientLevelPrediction")
 ```
 

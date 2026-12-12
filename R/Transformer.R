@@ -16,41 +16,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-#' Create default settings for a non-temporal transformer
-#'
-#' Deprecated: [setTransformer()] now defaults to the same model.
-#'
-#' @param estimatorSettings Estimator settings created by [setEstimator()].
-#'
-#' @return A `modelSettings` object for use with `PatientLevelPrediction`.
-#'
-#' @keywords internal
-#' @export
-setDefaultTransformer <- function(estimatorSettings =
-                                    setEstimator(
-                                      learningRate = "auto",
-                                      weightDecay = 1e-4,
-                                      batchSize = 512,
-                                      epochs = 10,
-                                      seed = NULL,
-                                      device = "cpu"
-                                    )) {
-  warning(
-    "`setDefaultTransformer()` is deprecated. Use `setTransformer()`, which ",
-    "now defaults to the same model.",
-    call. = FALSE
-  )
-  setTransformer(estimatorSettings = estimatorSettings)
-}
-
 #' Create Transformer Settings
 #'
 #' Creates model and hyperparameter-search settings for either a non-temporal
 #' or temporal transformer.
 #'
-#' @details The non-temporal architecture is based on
-#' [Gorishniy et al. (2021)](https://arxiv.org/abs/2106.11959). For temporal
-#' data, positional encoding can be configured through `temporalSettings`.
+#' @details For temporal data, positional encoding can be configured through
+#'   `temporalSettings`.
+#'
+#' @references
+#' Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep
+#' Learning Models for Tabular Data. \doi{10.48550/arXiv.2106.11959}.
 #'
 #' @param numBlocks Number of transformer blocks.
 #' @param dimToken Token dimension, which is also the embedding dimension.
@@ -69,14 +45,11 @@ setDefaultTransformer <- function(estimatorSettings =
 #'   than its `name`, are passed to the encoding and may be written in camelCase;
 #'   options the encoding does not take give a warning.
 #' @param estimatorSettings Estimator settings created by [setEstimator()].
-#' @param hyperParamSearch,randomSample,randomSampleSeed Deprecated. Set the
-#'   search with `hyperparameterSettings =
-#'   PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`. A
-#'   random search given with these is still drawn from the combinations when
-#'   the settings are created.
 #'
-#' @return A `modelSettings` object. Temporal settings are stored in its
-#'   `settings`.
+#' @return A `modelSettings` S3 list for use with `PatientLevelPrediction`,
+#'   containing `param` (the hyperparameter grid) and `settings` (the model
+#'   class, estimator settings, optional `temporalSettings`, and
+#'   `PatientLevelPrediction` interface hooks).
 #'
 #' @examples
 #' transformerSettings <- setTransformer(
@@ -126,10 +99,7 @@ setTransformer <- function(numBlocks = 3,
                              epochs = 10,
                              seed = NULL,
                              device = "cpu"
-                           ),
-                           hyperParamSearch = NULL,
-                           randomSample = NULL,
-                           randomSampleSeed = NULL) {
+                           )) {
   # the defaults of the argument, so that a partial list keeps the others
   defaultTemporalSettings <- eval(formals(setTransformer)$temporalSettings)
   temporalSettings <- keepDefaults(
@@ -243,9 +213,6 @@ setTransformer <- function(numBlocks = 3,
     modelClass = "Transformer",
     paramGrid = paramGrid,
     estimatorSettings = estimatorSettings,
-    hyperParamSearch = hyperParamSearch,
-    randomSample = randomSample,
-    randomSampleSeed = randomSampleSeed,
     settings = if (temporal) list(temporalSettings = temporalSettings)
   )
 }

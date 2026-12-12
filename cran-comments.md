@@ -6,9 +6,10 @@ PyTorch through reticulate.
 
 ## Test environments
 
-* Ubuntu 24.04.4 LTS, R 4.6.0
-* Ubuntu 24.04.4 LTS, Python 3.14.3 and PyTorch 2.12.1
-* Ubuntu 24.04.4 LTS, Python 3.14.3 and PyTorch 2.13.0
+* Local Ubuntu 24.04.4 LTS (R release)
+* GitHub Actions: ubuntu-24.04 (R-release & R-devel without Python),
+  ubuntu-26.04 (R-release), macOS-latest (R-release), windows-latest (R-release)
+* TODO before CRAN upload: win-builder (R-devel and R-release) and mac-builder
 
 ## R CMD check results
 
@@ -16,13 +17,23 @@ PyTorch through reticulate.
 
 * This is a new submission.
 
-Python is an optional runtime requirement. It is not initialized during package
-installation, loading, runnable examples, vignettes, or the CRAN-safe test
-suite. The complete Python integration suite, containing 554 test expectations,
-is run separately because PyTorch is not assumed to be available on CRAN check
-machines.
+Notes for reviewers:
 
-The package also passes a check with suggested packages unavailable.
+* Python is an optional runtime requirement declared via `SystemRequirements`
+  and `reticulate::py_require()`. Python is never initialized during package
+  installation, loading, runnable examples, vignettes, or CRAN-safe tests.
+  PyTorch-dependent examples are guarded with
+  `reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch")`
+  so there are no `\dontrun{}` blocks and no Python initialization occurs on CRAN.
+* The internal functions `prepareDeepData()`, `trainDeepEstimator()`,
+  `predictDeepEstimator()`, `saveLoadDeepEstimator()`, and
+  `fingerprintDeepData()` are exported and marked `@keywords internal` because
+  `PatientLevelPrediction` invokes them by `"pkg::fn"` name as model interface
+  hooks.
+* The package also passes `R CMD check` with suggested packages unavailable
+  (`_R_CHECK_DEPENDS_ONLY_=true`).
+* Possible spellcheck false positives in `DESCRIPTION`: `et`, `al`,
+  `Gorishniy`, `Holzmüller`, `multilayer`, `perceptrons`.
 
 ## Reverse dependencies
 

@@ -1,36 +1,73 @@
-# @file: RealMLP.R
+# @file RealMLP.R
+#
+# Copyright 2025 Observational Health Data Sciences and Informatics
+#
+# This file is part of DeepPatientLevelPrediction
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
 #' Create RealMLP Settings
 #'
 #' Creates model and hyperparameter-search settings for RealMLP binary
 #' classification.
 #'
-#' @details The implementation is based on
-#' [Holzmuller et al. (2024)](https://arxiv.org/abs/2407.04491).
-#' Preprocessing, including robust scaling and clipping, is handled upstream.
+#' @details Preprocessing, including robust scaling and clipping, is handled
+#'   upstream.
 #'
-#' @param numLayers  hidden layers (default 3)
-#' @param sizeHidden hidden width (default 256)
-#' @param dropout    base dropout p (default 0.15; scheduled with flat_cos)
-#' @param sizeEmbedding embedding dim for compatibility with existing Embedding (default 64)
-#' @param labelSmoothing epsilon for label smoothing (default 0.0 for AUROC mode)
-#' @param numericEmbeddingMode numeric token embedding mode: "scale", "pl", or "pbld"
-#' @param numericNumFrequencies periodic frequency count for PL/PBLD modes
-#' @param numericPeriodicInitStd std used to initialize periodic frequencies
-#' @param numericPbldHiddenDim hidden width for PBLD per-feature block
-#' @param numericPbldEmbeddingDim low-dimensional PBLD output width before projection
-#' @param dataDependentInitMode data-dependent init mode: "paper_lsuv" or "current"
-#' @param dataDependentInitTargetVar target pre-activation variance per neuron
-#' @param dataDependentInitMaxRows max sampled rows for init statistics (0 means all sampled rows)
-#' @param dataDependentInitGainClip optional clip on LSUV gain multipliers (>1 enables clipping)
-#' @param dataDependentInitBiasRefitSteps bias recenter iterations during data-dependent init
-#' @param scalingLrMult LR multiplier for scaling parameters (default 6.0)
-#' @param biasLrMult LR multiplier for bias parameters (default 0.1)
-#' @param actLrMult LR multiplier for parametric activation parameters (default 0.1)
-#' @param embeddingLrMult LR multiplier for embedding parameters (default 0.1)
-#' @param paperMode if TRUE, enforce paper-aligned defaults where possible
-#' @param tokenAggregation token aggregation mode: "auto", "mean", "sum", "sum_len_norm"
-#' @param featureScaleMode feature scale mode: "auto", "scalar", "vector"
+#' @references
+#' Holzmüller D, Grinsztajn L, Steinwart I (2024). Better by Default: Strong
+#' Pre-Tuned MLPs and Boosted Trees on Tabular Data.
+#' \doi{10.48550/arXiv.2407.04491}.
+#'
+#' @param numLayers Number of hidden layers (default `3L`).
+#' @param sizeHidden Width of each hidden layer (default `256L`).
+#' @param dropout Base dropout probability (default `0.15`; scheduled with a
+#'   flat-cosine schedule).
+#' @param sizeEmbedding Embedding dimension for compatibility with the shared
+#'   embedding layer (default `64L`).
+#' @param labelSmoothing Label-smoothing epsilon (default `0.0`).
+#' @param numericEmbeddingMode Numeric token embedding mode: `"scale"`,
+#'   `"pl"` (periodic-linear), or `"pbld"` (periodic-linear-bias-dense).
+#' @param numericNumFrequencies Number of periodic frequencies for `"pl"` and
+#'   `"pbld"` numeric embeddings.
+#' @param numericPeriodicInitStd Standard deviation used to initialize periodic
+#'   frequencies.
+#' @param numericPbldHiddenDim Hidden width for each per-feature `"pbld"`
+#'   block.
+#' @param numericPbldEmbeddingDim Low-dimensional `"pbld"` output width before
+#'   projection.
+#' @param dataDependentInitMode Data-dependent initialization mode:
+#'   `"paper_lsuv"` (layer-sequential unit-variance) or `"current"`.
+#' @param dataDependentInitTargetVar Target pre-activation variance per neuron.
+#' @param dataDependentInitMaxRows Maximum sampled rows used for initialization
+#'   statistics (`0` uses all sampled rows).
+#' @param dataDependentInitGainClip Optional clip on layer-sequential
+#'   unit-variance gain multipliers (values greater than `1` enable clipping).
+#' @param dataDependentInitBiasRefitSteps Number of bias-recentering iterations
+#'   during data-dependent initialization.
+#' @param scalingLrMult Learning-rate multiplier for feature-scaling parameters
+#'   (default `6.0`).
+#' @param biasLrMult Learning-rate multiplier for bias parameters (default
+#'   `0.1`).
+#' @param actLrMult Learning-rate multiplier for parametric activation
+#'   parameters (default `0.1`).
+#' @param embeddingLrMult Learning-rate multiplier for embedding parameters
+#'   (default `0.1`).
+#' @param paperMode If `TRUE`, enforce paper-aligned defaults where possible.
+#' @param tokenAggregation Token aggregation mode: `"auto"`, `"mean"`, `"sum"`,
+#'   or `"sum_len_norm"`.
+#' @param featureScaleMode Feature scale mode: `"auto"`, `"scalar"`, or
+#'   `"vector"`.
 #' @param estimatorSettings Estimator settings created by [setEstimator()].
 #'   The default trains as in the RealMLP paper: AdamW with learning rate
 #'   2e-3 and weight decay 0.02, batches of 256 and 256 epochs, keeping the
@@ -38,14 +75,10 @@
 #'   learning-rate schedule, so a `scheduler` is ignored with a warning, and
 #'   its own loss, so `criterion` is not used. Early stopping is possible, but
 #'   the paper trains for all epochs.
-#' @param hyperParamSearch,randomSample,randomSampleSeed Deprecated. Set the
-#'   search with `hyperparameterSettings =
-#'   PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`. A
-#'   random search given with these is still drawn from the combinations when
-#'   the settings are created.
-#' @param device Deprecated. Use `estimatorSettings = setEstimator(device = )`.
 #'
-#' @return A `modelSettings` object for use with `PatientLevelPrediction`.
+#' @return A `modelSettings` S3 list for use with `PatientLevelPrediction`,
+#'   containing `param` (the hyperparameter grid) and `settings` (the model
+#'   class, estimator settings, and `PatientLevelPrediction` interface hooks).
 #'
 #' @examples
 #' realMlpSettings <- setRealMLP(
@@ -85,11 +118,7 @@ setRealMLP <- function(
     scheduler = NULL,
     earlyStopping = NULL,
     metric = "loss"
-  ),
-  hyperParamSearch = NULL,
-  randomSample = NULL,
-  randomSampleSeed = NULL,
-  device = NULL
+  )
 ) {
   checkIsClass(numLayers, c("integer", "numeric"))
   checkHigherEqual(numLayers, 1)
@@ -146,17 +175,6 @@ setRealMLP <- function(
   if (!all(featureScaleMode %in% c("auto", "scalar", "vector"))) {
     stop("featureScaleMode has incorrect value")
   }
-  if (!is.null(device)) {
-    warning(
-      "`device` is deprecated. Use `estimatorSettings = setEstimator(device = )`.",
-      call. = FALSE
-    )
-    checkIsClass(device, c("character", "function"))
-    estimatorSettings$device <- device
-    if (is.function(device)) {
-      class(estimatorSettings$device) <- c("delayed", class(device))
-    }
-  }
   if (!isDelayedNull(estimatorSettings$scheduler)) {
     warning(
       "RealMLP follows its own learning-rate schedule, so the scheduler in ",
@@ -202,10 +220,7 @@ setRealMLP <- function(
   createDeepModelSettings(
     modelClass = "RealMLP",
     paramGrid = paramGrid,
-    estimatorSettings = estimatorSettings,
-    hyperParamSearch = hyperParamSearch,
-    randomSample = randomSample,
-    randomSampleSeed = randomSampleSeed
+    estimatorSettings = estimatorSettings
   )
 }
 
