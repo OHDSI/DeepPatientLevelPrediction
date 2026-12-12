@@ -394,7 +394,7 @@ test_that("RealMLP optimizer parameter groups and dynamic schedules work", {
     numericEmbeddingMode = "pbld"
   )
   settings$settings$estimatorSettings$epochs <- 1L
-  settings$settings$settings$estimatorSettings$batchSize <- 64L
+  settings$settings$estimatorSettings$batchSize <- 64L
 
   estimator <- estimatorFor(settings, simDataset$get_feature_info())
   groups <- estimator$optimizer$param_groups

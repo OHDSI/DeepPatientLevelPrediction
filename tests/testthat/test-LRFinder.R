@@ -203,3 +203,49 @@ test_that("the learning rate finder handles an early loss minimum", {
   expect_equal(suggest(losses, 5L), 4L)
   expect_equal(suggest(torch$tensor(c(1, 2, 3)), 5L), 0L)
 })
+
+test_that("the learning rate finder scopes determinism and handles small datasets with accumulation", {
+  skip_if_no_python()
+  toy <- toyPython()
+  Estimator <- importModule("Estimator")$Estimator
+  LrFinder <- importModule("LrFinder")$LrFinder
+
+  detCheck <- reticulate::py_run_string("
+def run_lr_finder_check(estimator_cls, lr_finder_cls, toy_model_cls, toy_data_cls):
+    import torch
+    observed = {}
+    class ObservingModel(toy_model_cls):
+        def forward(self, x):
+            observed['det'] = torch.are_deterministic_algorithms_enabled()
+            return super().forward(x)
+    est = estimator_cls(
+        ObservingModel,
+        {
+            'model_parameters': {},
+            'estimator_settings': dict(
+                device='cpu', find_lr=False, learning_rate=0.1, batch_size=8,
+                accumulation_steps=2, epochs=1, optimizer=torch.optim.SGD,
+                criterion=torch.nn.BCEWithLogitsLoss, metric='loss',
+                deterministic=True, verbose=False
+            ),
+        },
+    )
+    # Dataset smaller than batch_size (5 < 8) with accumulation_steps = 2
+    data = toy_data_cls([1.0, 2.0, 3.0, 4.0, 5.0], [0.0, 1.0, 0.0, 1.0, 0.0])
+    finder = lr_finder_cls(est, lr_settings={'num_lr': 3, 'min_lr': 0.01, 'max_lr': 0.1})
+    lr = finder.get_lr(data)
+    return {
+        'lr': lr,
+        'det_during': observed.get('det', False),
+        'det_after': torch.are_deterministic_algorithms_enabled(),
+        'batch_size_after': est.batch_size,
+    }
+", local = TRUE)
+
+  torch$use_deterministic_algorithms(FALSE)
+  res <- detCheck$run_lr_finder_check(Estimator, LrFinder, toy$ToyModel, toy$ToyData)
+  expect_true(is.finite(res$lr))
+  expect_true(res$det_during)
+  expect_false(res$det_after)
+  expect_equal(res$batch_size_after, 8L)
+})

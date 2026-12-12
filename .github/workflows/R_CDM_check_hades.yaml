@@ -221,7 +221,7 @@ jobs:
           mkdir -p check-depends
           _R_CHECK_DEPENDS_ONLY_=true \
             _R_CHECK_FORCE_SUGGESTS_=false \
-            R CMD check --no-manual --no-vignettes \
+            R CMD check --no-manual \
             --output=check-depends "$tarball"
 
   Release:

@@ -169,7 +169,7 @@ if hasattr(os, 'RTLD_DEEPBIND'):
 }
 
 .onAttach <- function(libname, pkgname) {
-  if (isTRUE(.globals$torchWithoutDeepBind)) {
+  if (isTRUE(.globals$torchWithoutDeepBind) && !isTRUE(.globals$deepBindWarned)) {
     .globals$deepBindWarned <- TRUE
     packageStartupMessage(.deepBindMessage)
   }

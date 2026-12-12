@@ -74,9 +74,11 @@ camelCaseToSnakeCaseNames <- function(object) {
 #' @param classes which classes it should belong to (one or more)
 #' @noRd
 checkIsClass <- function(parameter, classes) {
-  name <- deparse(substitute(parameter))
+  name <- deparse1(substitute(parameter))
   if (!inherits(x = parameter, what = classes)) {
-    ParallelLogger::logError(paste0(name, " should be of class:", classes, " "))
+    ParallelLogger::logError(
+      paste0(name, " should be of class: ", paste(classes, collapse = ", "))
+    )
     stop(paste0(name, " is wrong class"))
   }
   return(TRUE)

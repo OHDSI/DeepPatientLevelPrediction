@@ -23,7 +23,9 @@
 #' @details
 #' The defaults define one model, selected for patient-level prediction tasks.
 #' To search hyperparameters, give several values; `PatientLevelPrediction`
-#' searches them according to its `hyperparameterSettings`.
+#' searches them according to its `hyperparameterSettings` (for example,
+#' `PatientLevelPrediction::createHyperparameterSettings(search = "random",
+#' sampleSize = 50, randomSeed = 42)` for large grids).
 #'
 #' @references
 #' Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep
@@ -63,11 +65,6 @@
 #'     epochs = 30
 #'   )
 #' )
-#' # fit a random search of its combinations with
-#' # PatientLevelPrediction::runPlp(..., hyperparameterSettings =
-#' #   PatientLevelPrediction::createHyperparameterSettings(
-#' #     search = "random", sampleSize = 50, randomSeed = 42
-#' #   ))
 #' @export
 setResNet <- function(numLayers = 6,
                       sizeHidden = 512,

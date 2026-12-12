@@ -26,10 +26,10 @@ Notes for reviewers:
   `reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch")`
   so there are no `\dontrun{}` blocks and no Python initialization occurs on CRAN.
 * The internal functions `prepareDeepData()`, `trainDeepEstimator()`,
-  `predictDeepEstimator()`, `saveLoadDeepEstimator()`, and
-  `fingerprintDeepData()` are exported and marked `@keywords internal` because
-  `PatientLevelPrediction` invokes them by `"pkg::fn"` name as model interface
-  hooks.
+  `saveLoadDeepEstimator()`, and `fingerprintDeepData()` are exported and
+  marked `@keywords internal` because `PatientLevelPrediction` invokes them by
+  `"pkg::fn"` name as model interface hooks. `predictDeepEstimator()` is
+  documented publicly as a user-callable prediction entry point.
 * The package also passes `R CMD check` with suggested packages unavailable
   (`_R_CHECK_DEPENDS_ONLY_=true`).
 * Possible spellcheck false positives in `DESCRIPTION`: `et`, `al`,

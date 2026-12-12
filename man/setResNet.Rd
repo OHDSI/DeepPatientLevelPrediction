@@ -44,7 +44,8 @@ Creates model and hyperparameter-search settings for a residual network.
 \details{
 The defaults define one model, selected for patient-level prediction tasks.
 To search hyperparameters, give several values; \code{PatientLevelPrediction}
-searches them according to its \code{hyperparameterSettings}.
+searches them according to its \code{hyperparameterSettings} (for example,
+\code{PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = 50, randomSeed = 42)} for large grids).
 }
 \examples{
 # one model, with the default hyperparameters
@@ -65,11 +66,6 @@ resnetSearch <- setResNet(
     epochs = 30
   )
 )
-# fit a random search of its combinations with
-# PatientLevelPrediction::runPlp(..., hyperparameterSettings =
-#   PatientLevelPrediction::createHyperparameterSettings(
-#     search = "random", sampleSize = 50, randomSeed = 42
-#   ))
 }
 \references{
 Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep

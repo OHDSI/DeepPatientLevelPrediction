@@ -114,10 +114,11 @@ setEstimator <- function(
     holdoutFraction = 0.1,
     verbose = TRUE) {
   checkIsClass(learningRate, c("numeric", "character"))
-  if (inherits(learningRate, "character") && learningRate != "auto") {
+  if (inherits(learningRate, "character") &&
+    (length(learningRate) != 1 || learningRate != "auto")) {
     stop(paste0(
       'Learning rate should be either a numeric or "auto", you provided: ',
-      learningRate
+      paste(learningRate, collapse = ", ")
     ))
   }
   checkIsClass(weightDecay, "numeric")
@@ -151,7 +152,11 @@ setEstimator <- function(
   if (!is.null(accumulationSteps) && !is.function(accumulationSteps)) {
     checkHigher(accumulationSteps, 0)
     checkIsClass(accumulationSteps, c("numeric", "integer"))
-    if (batchSize %% accumulationSteps != 0) {
+    batchCombos <- expand.grid(
+      batchSize = batchSize,
+      accumulationSteps = accumulationSteps
+    )
+    if (any(batchCombos$batchSize %% batchCombos$accumulationSteps != 0)) {
       stop("Batch size should be divisible by accumulation steps")
     }
   }
@@ -364,6 +369,8 @@ predictDeepEstimator <- function(plpModel, data, cohort) {
   verbose <- isTRUE(getOption("DeepPatientLevelPrediction.verbose", TRUE))
   if (!is.null(predictor)) {
     predictions <- predictor$predict_proba(data, verbose = verbose)
+  } else if (inherits(plpModel$model, "python.builtin.object") && !verbose) {
+    predictions <- plpModel$model$predict_proba(data, verbose = FALSE)
   } else {
     predictions <- plpModel$model$predict_proba(data)
   }

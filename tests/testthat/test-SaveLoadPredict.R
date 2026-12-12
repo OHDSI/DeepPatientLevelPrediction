@@ -458,6 +458,56 @@ finally:
   expect_equal(pBase, pV1, tolerance = 1e-6)
   expect_equal(pComp, pBase, tolerance = 1e-6)
   expect_false(isTRUE(all.equal(pFt, pBase, tolerance = 1e-3)))
+
+  # Legacy temporal checkpoint containing pickled PositionalEncodings object
+  # must load even when inst/python is not on sys.path and PositionalEncodings
+  # has not been imported yet.
+  temporalLegacy <- file.path(legacyDir, "temporal_legacy.pt")
+  temporalCheck <- reticulate::py_run_string(sprintf("
+import pathlib, sys, warnings
+import torch
+from Dataset import FeatureInfo
+import Predictor
+from PositionalEncodings import SinusoidalPE
+
+python_dir = str(pathlib.Path(Predictor.__file__).resolve().parent)
+pe = SinusoidalPE(dim_token=8, max_time_id=16, dropout=0.0)
+fi = FeatureInfo(vocabulary_size=20, numerical_feature_ids=[], max_time_id=16)
+t_cls = Predictor.resolve_model_class('Transformer')
+t_model = t_cls(
+    feature_info=fi, num_blocks=1, dim_token=8, dim_out=1, num_heads=2,
+    att_dropout=0.0, ffn_dropout=0.0, dim_hidden=16, pe_module=pe,
+)
+torch.save({
+    'model_state_dict': t_model.state_dict(),
+    'model_parameters': {
+        'model_type': 'Transformer',
+        'feature_info': fi,
+        'num_blocks': 1, 'dim_token': 8, 'dim_out': 1, 'num_heads': 2,
+        'att_dropout': 0.0, 'ffn_dropout': 0.0, 'dim_hidden': 16,
+        'pe_module': pe,
+    },
+    'estimator_settings': {'device': 'cpu', 'batch_size': 16},
+    'epoch': 1,
+}, %s)
+
+saved_path = list(sys.path)
+saved_pe_mod = sys.modules.pop('PositionalEncodings', None)
+sys.path[:] = [p for p in sys.path if p != python_dir]
+try:
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        loaded_temporal = Predictor.Predictor.load(%s, device='cpu')
+    sys_path_restored = python_dir not in sys.path
+finally:
+    sys.path[:] = saved_path
+    if saved_pe_mod is not None:
+        sys.modules['PositionalEncodings'] = saved_pe_mod
+loaded_ok = isinstance(loaded_temporal.model, torch.nn.Module)
+", pyQuote(temporalLegacy), pyQuote(temporalLegacy)), local = TRUE)
+
+  expect_true(temporalCheck$loaded_ok)
+  expect_true(temporalCheck$sys_path_restored)
 })
 
 test_that("all 12 positional encodings and RealMLP variants round-trip through v1 format", {

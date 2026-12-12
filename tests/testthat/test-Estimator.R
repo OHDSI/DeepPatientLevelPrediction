@@ -740,6 +740,27 @@ test_that("verbose = FALSE silences training, dataset, and prediction output", {
   est <- py$toy_estimator(Estimator, epochs = 1L, verbose = FALSE)
   out <- capture.output(est$fit(data, data))
   expect_length(out, 0)
+
+  # Global verbose option also silences in-memory predictDeepEstimator()
+  verboseEst <- py$toy_estimator(Estimator, epochs = 1L, verbose = TRUE)
+  cohort <- data.frame(rowId = 1:4)
+  withr::local_options(list(DeepPatientLevelPrediction.verbose = FALSE))
+  predOut <- capture.output(
+    pred <- predictDeepEstimator(verboseEst, data = data, cohort = cohort)
+  )
+  expect_length(predOut, 0)
+  expect_equal(nrow(pred), 4L)
+})
+
+test_that("select_best_epoch handles NaN metrics without crashing", {
+  skip_if_no_python()
+  selectBest <- importModule("Estimator")$select_best_epoch
+  # All NaN (e.g. single-class validation holdout) falls back to last epoch
+  expect_equal(selectBest(list(NaN, NaN, NaN), "max"), 2L)
+  expect_equal(selectBest(list(NaN, NaN), "min"), 1L)
+  # Mixed NaN and finite chooses best finite value
+  expect_equal(selectBest(list(NaN, 0.7, NaN, 0.6), "max"), 1L)
+  expect_equal(selectBest(list(NaN, 0.7, 0.4, NaN), "min"), 2L)
 })
 
 test_that("AUC gives half credit to tied scores", {

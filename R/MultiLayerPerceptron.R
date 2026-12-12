@@ -24,7 +24,9 @@
 #' @details
 #' The defaults define one model. To search hyperparameters, give several
 #' values; `PatientLevelPrediction` searches them according to its
-#' `hyperparameterSettings`.
+#' `hyperparameterSettings` (for example,
+#' `PatientLevelPrediction::createHyperparameterSettings(search = "random",
+#' sampleSize = 50, randomSeed = 42)` for large grids).
 #'
 #' @param numLayers Number of hidden layers.
 #' @param sizeHidden Number of units in each hidden layer.
@@ -53,11 +55,6 @@
 #'     epochs = 30
 #'   )
 #' )
-#' # fit a random search of its combinations with
-#' # PatientLevelPrediction::runPlp(..., hyperparameterSettings =
-#' #   PatientLevelPrediction::createHyperparameterSettings(
-#' #     search = "random", sampleSize = 50, randomSeed = 42
-#' #   ))
 #'
 #' @export
 setMultiLayerPerceptron <- function(numLayers = 3,

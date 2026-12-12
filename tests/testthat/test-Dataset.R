@@ -332,4 +332,13 @@ test_that("DBReader leaves caller directory untouched and createDataset cleans u
   expect_equal(reticulate::py_len(ds2), 8L)
   afterArchives <- list.files(tempdir(), pattern = "^dplp_dataset_", full.names = TRUE)
   expect_length(setdiff(afterArchives, beforeArchives), 0)
+
+  # DBReader cleans up its temp dir even when opening a bad archive fails
+  badArchive <- file.path(inputDir, "not_a_zip")
+  writeLines("corrupt", badArchive)
+  pyTmp <- reticulate::import("tempfile")$gettempdir()
+  beforeDbDirs <- list.files(pyTmp, pattern = "^dplp_db_", full.names = TRUE)
+  expect_error(datasetMod$DBReader(badArchive))
+  afterDbDirs <- list.files(pyTmp, pattern = "^dplp_db_", full.names = TRUE)
+  expect_length(setdiff(afterDbDirs, beforeDbDirs), 0)
 })
