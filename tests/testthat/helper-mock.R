@@ -4,8 +4,8 @@
 
 pythonPath <- system.file("python", package = "DeepPatientLevelPrediction")
 
-importModule <- function(module) {
-  .importPythonModule(module)
+importModule <- function(module, convert = TRUE) {
+  .importPythonModule(module, convert = convert)
 }
 
 toyPython <- function() {

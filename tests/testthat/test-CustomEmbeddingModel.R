@@ -1,11 +1,8 @@
 test_that("custom embeddings match float and integer concept IDs", {
   skip_if_no_python()
 
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
   pl <- reticulate::import("polars", convert = FALSE)
-  featureInfo <- reticulate::import_from_path(
-    "Dataset", path = path, convert = FALSE
-  )$FeatureInfo
+  featureInfo <- importModule("Dataset", convert = FALSE)$FeatureInfo
   embeddingFile <- withr::local_tempfile(fileext = ".pt")
   weights <- matrix(c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6), ncol = 2, byrow = TRUE)
   torch$save(list(

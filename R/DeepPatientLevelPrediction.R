@@ -120,13 +120,13 @@ if hasattr(os, 'RTLD_DEEPBIND'):
   )
 }
 
-.importPythonModule <- function(module) {
+.importPythonModule <- function(module, convert = TRUE) {
   path <- system.file("python", package = "DeepPatientLevelPrediction")
   warned <- .importTorchWithDeepBind(quiet = isTRUE(.globals$deepBindWarned))
   if (isTRUE(warned)) {
     .globals$deepBindWarned <- TRUE
   }
-  reticulate::import_from_path(module, path = path)
+  reticulate::import_from_path(module, path = path, convert = convert)
 }
 
 .initializePythonBindings <- function(
