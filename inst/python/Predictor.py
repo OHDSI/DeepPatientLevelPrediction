@@ -1,6 +1,7 @@
 # Copyright 2026 Observational Health Data Sciences and Informatics
 # SPDX-License-Identifier: Apache-2.0
 
+import contextlib
 import importlib
 import json
 import pathlib
@@ -27,6 +28,23 @@ CUSTOM_EMBEDDING_CLASSES = {
 }
 
 
+@contextlib.contextmanager
+def _python_path_context(python_dir: pathlib.Path):
+    """Temporarily place the package's Python directory at sys.path[0]."""
+    python_dir_str = str(python_dir)
+    added = python_dir_str not in sys.path
+    if added:
+        sys.path.insert(0, python_dir_str)
+    try:
+        yield
+    finally:
+        if added:
+            try:
+                sys.path.remove(python_dir_str)
+            except ValueError:
+                pass
+
+
 def resolve_model_class(model_class: str) -> type[nn.Module]:
     """Resolve a built-in model class from ``inst/python/<model_class>.py``."""
     if not isinstance(model_class, str) or not model_class.isidentifier():
@@ -35,18 +53,8 @@ def resolve_model_class(model_class: str) -> type[nn.Module]:
     module_path = python_dir / f"{model_class}.py"
     if not module_path.is_file():
         raise ValueError(f"Unknown model class {model_class!r}: no {module_path.name} found")
-    python_dir_str = str(python_dir)
-    added_to_path = python_dir_str not in sys.path
-    if added_to_path:
-        sys.path.append(python_dir_str)
-    try:
+    with _python_path_context(python_dir):
         module = importlib.import_module(model_class)
-    finally:
-        if added_to_path:
-            try:
-                sys.path.remove(python_dir_str)
-            except ValueError:
-                pass
     cls = getattr(module, model_class, None)
     if not isinstance(cls, type) or not issubclass(cls, nn.Module) or cls is nn.Module:
         raise ValueError(
@@ -393,12 +401,13 @@ def _load_legacy(
     warnings.warn(
         f"Loading legacy pre-3.0 checkpoint '{checkpoint_path.name}' with "
         "weights_only=False (pickle deserialization). Only load legacy "
-        "checkpoints from trusted sources, and re-save the model to migrate "
-        "to the versioned weights_only=True format.",
+        "checkpoints from trusted sources. Retrain the model to save it in "
+        "the versioned weights_only=True format.",
         UserWarning,
         stacklevel=2,
     )
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    with _python_path_context(pathlib.Path(__file__).resolve().parent):
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     state_dict = _strip_compiled_prefix(checkpoint["model_state_dict"])
     est_settings = checkpoint.get("estimator_settings") or {}
     init_strategy = est_settings.get("init_strategy")

@@ -36,7 +36,8 @@ perceptron.
 \details{
 The defaults define one model. To search hyperparameters, give several
 values; \code{PatientLevelPrediction} searches them according to its
-\code{hyperparameterSettings}.
+\code{hyperparameterSettings} (for example,
+\code{PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = 50, randomSeed = 42)} for large grids).
 }
 \examples{
 # one model, with the default hyperparameters
@@ -55,10 +56,5 @@ mlpSearch <- setMultiLayerPerceptron(
     epochs = 30
   )
 )
-# fit a random search of its combinations with
-# PatientLevelPrediction::runPlp(..., hyperparameterSettings =
-#   PatientLevelPrediction::createHyperparameterSettings(
-#     search = "random", sampleSize = 50, randomSeed = 42
-#   ))
 
 }

@@ -60,6 +60,10 @@ test_that("the held-out rows are a stratified fraction of the training rows", {
   # at least one row, and never all of them
   expect_equal(sum(holdoutRows(c(0, 0, 1), fraction = 0.1, seed = 1)), 1)
   expect_no_warning(holdoutRows(outcomes, fraction = 0.1, seed = NULL))
+  # high holdoutFraction still keeps at least one row of every >=2 class in training
+  highHoldout <- holdoutRows(c(0, 0, 1, 1), fraction = 0.8, seed = 1)
+  expect_equal(sum(highHoldout[1:2]), 1)
+  expect_equal(sum(highHoldout[3:4]), 1)
   expect_error(holdoutRows(1, fraction = 0.5, seed = 1), "too small")
 })
 
@@ -142,6 +146,7 @@ remaining = cleanup_with_high_memory_use()
 
 test_that("a candidate that runs out of memory is freed and skipped", {
   skip_if_no_python()
+  .importTorchWithDeepBind(quiet = isTRUE(.globals$deepBindWarned))
   reticulate::py_run_string("
 import gc
 import weakref

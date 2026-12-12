@@ -774,13 +774,22 @@ def compute_auc(y_true, y_pred):
 
 
 def select_best_epoch(metric_values, mode):
-    if mode == "max":
-        best_metric = max(metric_values)
-        return max(i for i, value in enumerate(metric_values) if value == best_metric)
-    if mode == "min":
-        best_metric = min(metric_values)
-        return max(i for i, value in enumerate(metric_values) if value == best_metric)
-    raise ValueError(f"Unknown mode: {mode}")
+    if mode not in ("max", "min"):
+        raise ValueError(f"Unknown mode: {mode}")
+    finite = [
+        (i, float(value))
+        for i, value in enumerate(metric_values)
+        if not math.isnan(float(value))
+    ]
+    if not finite:
+        # e.g. AUC is undefined on a single-class validation holdout
+        return len(metric_values) - 1
+    best_metric = (
+        max(v for _, v in finite)
+        if mode == "max"
+        else min(v for _, v in finite)
+    )
+    return max(i for i, v in finite if v == best_metric)
 
 
 def fit_estimator(estimator, train, test):

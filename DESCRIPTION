@@ -27,7 +27,7 @@ URL: https://ohdsi.github.io/DeepPatientLevelPrediction/,
 BugReports: https://github.com/OHDSI/DeepPatientLevelPrediction/issues
 SystemRequirements: Python (>= 3.11) with Python packages duckdb, numpy,
     polars (>= 1.31.0), pyarrow, torch (>= 2.7, < 3), and tqdm
-VignetteBuilder: knitr
+VignetteBuilder: knitr, rmarkdown
 Depends:
     R (>= 4.1.0)
 Imports:
@@ -38,6 +38,7 @@ Imports:
     PatientLevelPrediction (>= 6.7.0),
     reticulate (>= 1.41),
     rlang (>= 1.0.0),
+    utils,
     withr
 Suggests:
     curl,
@@ -49,7 +50,7 @@ Suggests:
     ResultModelManager (>= 0.2.0),
     rmarkdown,
     RSQLite,
-    testthat
+    testthat (>= 3.0.0)
 Remotes:
     ohdsi/PatientLevelPrediction@develop
 Encoding: UTF-8

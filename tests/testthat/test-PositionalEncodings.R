@@ -53,6 +53,7 @@ createTestHarness <- function(peModule,
               x = xBlock, mask = maskBlock, timeIds = timeIdsBlock))
 }
 
+.importTorchWithDeepBind(quiet = isTRUE(.globals$deepBindWarned))
 featureInfoMock <- reticulate::py_run_string("
 import torch
 class FeatureInfoMock:

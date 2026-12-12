@@ -9,6 +9,7 @@ importModule <- function(module, convert = TRUE) {
 }
 
 toyPython <- function() {
+  .importTorchWithDeepBind(quiet = isTRUE(.globals$deepBindWarned))
   reticulate::py_run_string("
 import torch
 from torch import nn

@@ -246,17 +246,25 @@ class DBReader:
         if self.suffix == "":
             # unzip into a private temporary directory, never next to db_path
             self._tmpdir = tempfile.TemporaryDirectory(prefix="dplp_db_")
-            extract_dir = pathlib.Path(self._tmpdir.name)
-            shutil.unpack_archive(str(src), extract_dir=extract_dir, format="zip")
-            self.db_path = next(extract_dir.glob("*.duckdb"))
-            self.suffix = self.db_path.suffix
+            try:
+                extract_dir = pathlib.Path(self._tmpdir.name)
+                shutil.unpack_archive(str(src), extract_dir=extract_dir, format="zip")
+                self.db_path = next(extract_dir.glob("*.duckdb"))
+                self.suffix = self.db_path.suffix
+            except BaseException:
+                self.close()
+                raise
         elif self.suffix == ".duckdb":
             # copy into a private temporary directory to avoid DuckDB lock
             # conflicts when the source database is open in R
             self._tmpdir = tempfile.TemporaryDirectory(prefix="dplp_db_")
-            copied = pathlib.Path(self._tmpdir.name) / src.name
-            shutil.copy2(src, copied)
-            self.db_path = copied
+            try:
+                copied = pathlib.Path(self._tmpdir.name) / src.name
+                shutil.copy2(src, copied)
+                self.db_path = copied
+            except BaseException:
+                self.close()
+                raise
 
     def close(self) -> None:
         if self._tmpdir is not None:

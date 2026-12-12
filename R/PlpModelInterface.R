@@ -168,7 +168,11 @@ holdoutRows <- function(outcomes, fraction, seed) {
     holdout <- logical(length(outcomes))
     for (outcome in sort(unique(outcomes))) {
       rows <- which(outcomes == outcome)
-      size <- if (length(rows) < 2) 0 else max(1, round(length(rows) * fraction))
+      size <- if (length(rows) < 2) {
+        0L
+      } else {
+        min(length(rows) - 1L, max(1L, as.integer(round(length(rows) * fraction))))
+      }
       holdout[rows[sample.int(length(rows), size)]] <- TRUE
     }
     if (!any(holdout)) {

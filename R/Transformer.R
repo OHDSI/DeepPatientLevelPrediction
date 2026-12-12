@@ -163,10 +163,11 @@ setTransformer <- function(numBlocks = 3,
   )
   if (!inherits(temporalSettings$maxSequenceLength, "character")) {
     checkHigherEqual(temporalSettings$maxSequenceLength, 1)
-  } else if (temporalSettings$maxSequenceLength != "max") {
+  } else if (length(temporalSettings$maxSequenceLength) != 1 ||
+    temporalSettings$maxSequenceLength != "max") {
     stop(paste(
       "maxSequenceLength must be either 'max' or a positive integer. maxSequenceLength =",
-      temporalSettings$maxSequenceLength
+      paste(temporalSettings$maxSequenceLength, collapse = ", ")
     ))
   }
   if (inherits(temporalSettings$maxSequenceLength, "numeric")) {
@@ -174,10 +175,11 @@ setTransformer <- function(numBlocks = 3,
       as.integer(round(temporalSettings$maxSequenceLength))
   }
   checkIsClass(temporalSettings$truncation, "character")
-  if (temporalSettings$truncation != "tail") {
+  if (length(temporalSettings$truncation) != 1 ||
+    temporalSettings$truncation != "tail") {
     stop(paste(
       "Only truncation method 'tail' is supported. truncation =",
-      temporalSettings$truncation
+      paste(temporalSettings$truncation, collapse = ", ")
     ))
   }
   checkIsClass(temporalSettings$positionalEncoding, c("character", "list", "NULL"))

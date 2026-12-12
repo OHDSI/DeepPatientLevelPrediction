@@ -161,6 +161,31 @@ test_that("estimator settings are created and validated in R", {
     setEstimator(batchSize = 10, accumulationSteps = 3),
     "divisible"
   )
+  # vector batchSize with accumulationSteps validates all combinations
+  tunedBatch <- setEstimator(batchSize = c(128, 256), accumulationSteps = 2, seed = 42)
+  expect_equal(tunedBatch$paramsToTune$estimator.batchSize, c(128, 256))
+  expect_error(
+    setEstimator(batchSize = c(128, 129), accumulationSteps = 2),
+    "divisible"
+  )
+  expect_error(
+    setEstimator(learningRate = c("auto", "invalid")),
+    "Learning rate should be"
+  )
+  expect_error(
+    setTransformer(
+      temporal = TRUE,
+      temporalSettings = list(maxSequenceLength = c("max", "other"))
+    ),
+    "maxSequenceLength must be"
+  )
+  expect_error(
+    setTransformer(
+      temporal = TRUE,
+      temporalSettings = list(truncation = c("tail", "head"))
+    ),
+    "Only truncation method 'tail'"
+  )
 })
 
 test_that("model constructors create PLP model settings in R", {
@@ -256,7 +281,8 @@ test_that("batched matrix multiplication does not crash (#191)", {
 test_that("a message reports when torch was imported without RTLD_DEEPBIND", {
   skip_if_no_python()
   skip_if_not(reticulate::py_has_attr(reticulate::import("os"), "RTLD_DEEPBIND"))
-
+  # Ensure torch was initialized through DPLP even if this test runs standalone
+  invisible(torch$`__name__`)
   importedTorch <- reticulate::import("torch")
   marker <- "_dplp_deepbind"
   expect_true(reticulate::py_has_attr(importedTorch, marker))

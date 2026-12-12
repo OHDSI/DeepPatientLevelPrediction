@@ -1,6 +1,6 @@
 ---
 title: "Building Deep Learning Models"
-author: "Jenna Reps, Egill Fridgeirsson, Chungsoo Kim, Henrik John, Seng Chan You, Xiaoyong Pan"
+author: "Jenna Reps, Egill Fridgeirsson, Chungsoo Kim, Henrik John, Seng Chan You"
 date: '`r Sys.Date()`'
 output: rmarkdown::html_vignette
 vignette: >
@@ -316,7 +316,7 @@ weights
 
 `seed` : seed for weight initialization
 
-`device` : Which device to use, such as a `cpu` or a `gpu`
+`device` : Which device to use, such as `"cpu"` or `"cuda"`
 
 `batchSize` : Size of batch of data used per iteration during training
 
