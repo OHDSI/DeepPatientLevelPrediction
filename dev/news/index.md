@@ -38,11 +38,12 @@ The epoch was chosen on the fold that also scored the candidate, and the
 final model then replayed that fold’s epochs and learning rates on all
 the training data. The final model is now fitted like the candidates, so
 its predictions change. - Models saved by earlier versions still load
-and predict the same. - Save models in a versioned plain-data format
-(`model/metadata.json` + `model/weights.pt`, loaded with
-`weights_only = TRUE`) and predict through a lightweight prediction-only
-loader without constructing training objects (optimizer, criterion,
-scheduler, or init strategy)
+and predict the same (except for the architectures noted under Runtime
+and compatibility below, which fixed input-computation bugs). - Save
+models in a versioned plain-data format (`model/metadata.json` +
+`model/weights.pt`, loaded with `weights_only = TRUE`) and predict
+through a lightweight prediction-only loader without constructing
+training objects (optimizer, criterion, scheduler, or init strategy)
 ([\#200](https://github.com/OHDSI/DeepPatientLevelPrediction/issues/200)).
 Saved custom-embedding and fine-tuned models are now self-contained and
 no longer require the original embeddings file or source model directory
@@ -84,15 +85,13 @@ default to one model, as
 [`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md)
 and
 [`setRealMLP()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setRealMLP.md)
-do. They defaulted to random searches of 100 of 154,880 and of 1,792
-combinations; their help pages show those search spaces.
+do.
 [`setResNet()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setResNet.md)
-defaults to the model of `setDefaultResNet()`, and
+defaults to the model previously returned by `setDefaultResNet()`, and
 [`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md)
-to the estimator settings of `setDefaultTransformer()`: weight decay
-1e-4 and batches of 512, instead of 1e-6 and 1024. - A `randomSample`
-larger than the number of combinations uses each combination once,
-instead of being an error. -
+to the estimator settings previously returned by
+`setDefaultTransformer()`: weight decay 1e-4 and batches of 512, instead
+of 1e-6 and 1024. -
 [`setCustomEmbeddingModel()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setCustomEmbeddingModel.md)
 and
 [`setFinetuner()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setFinetuner.md)
@@ -180,25 +179,23 @@ divisible in the error of
 [`setTransformer()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/setTransformer.md).
 It pasted the two vectors element by element, so it could name a
 combination that is divisible. - Stop with a clear error when
-`fitEstimator()` gets training data without a `CovariateData` object,
-instead of an error from deep inside the data mapping. - Predict with
-models loaded by `loadPlpModel()` when the data store `analysisId` as
-doubles. The saved covariate reference comes back from CSV with integer
-IDs, and joining it to the data’s analysis reference failed with a
-polars `SchemaError`. - Continue the hyperparameter search after a
-combination runs out of GPU memory, and free that combination’s memory
-first. Since torch 2.5 the error was not recognized, so the search
-stopped. The cleanup could not free memory that the error’s traceback
-still referred to, and instead, when more than 3 GB stayed allocated,
-emptied the storage of every CUDA tensor, including those still in
-use. - Switch early stopping off when `earlyStopping` has
-`useEarlyStopping = FALSE`. The setting was never read, so training
-still stopped early. - Reject model settings in which any value is out
-of range. The checks only failed when every value was, so
-`dropout = c(-1, 0.5)` passed. Dropout must now also be below 1. -
-Reject an unknown `hyperParamSearch`. Any value other than `"random"`,
-such as a misspelling, ran the full grid. - Fine-tune models trained
-with custom embeddings, and RealMLP models
+[`prepareDeepData()`](https://ohdsi.github.com/DeepPatientLevelPrediction/dev/reference/prepareDeepData.md)
+gets training data without a `CovariateData` object, instead of an error
+from deep inside the data mapping. - Predict with models loaded by
+`loadPlpModel()` when the data store `analysisId` as doubles. The saved
+covariate reference comes back from CSV with integer IDs, and joining it
+to the data’s analysis reference failed with a polars `SchemaError`. -
+Continue the hyperparameter search after a combination runs out of GPU
+memory, and free that combination’s memory first. Since torch 2.5 the
+error was not recognized, so the search stopped. The cleanup could not
+free memory that the error’s traceback still referred to, and instead,
+when more than 3 GB stayed allocated, emptied the storage of every CUDA
+tensor, including those still in use. - Switch early stopping off when
+`earlyStopping` has `useEarlyStopping = FALSE`. The setting was never
+read, so training still stopped early. - Reject model settings in which
+any value is out of range. The checks only failed when every value was,
+so `dropout = c(-1, 0.5)` passed. Dropout must now also be below 1. -
+Fine-tune models trained with custom embeddings, and RealMLP models
 ([\#198](https://github.com/OHDSI/DeepPatientLevelPrediction/issues/198)).
 The fine-tuner rebuilt the network without its custom embeddings, so the
 saved weights did not fit, and RealMLP had no `reset_head()`. - Keep the

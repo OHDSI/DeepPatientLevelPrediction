@@ -106,7 +106,8 @@ class, estimator settings, and <code>PatientLevelPrediction</code> interface hoo
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The defaults define one model, selected for patient-level prediction tasks.
 To search hyperparameters, give several values; <code>PatientLevelPrediction</code>
-searches them according to its <code>hyperparameterSettings</code>.</p>
+searches them according to its <code>hyperparameterSettings</code> (for example,
+<code>PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = 50, randomSeed = 42)</code> for large grids).</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -135,11 +136,6 @@ Learning Models for Tabular Data. <a href="https://doi.org/10.48550/arXiv.2106.1
 <span class="r-in"><span>    epochs <span class="op">=</span> <span class="fl">30</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="co"># fit a random search of its combinations with</span></span></span>
-<span class="r-in"><span><span class="co"># PatientLevelPrediction::runPlp(..., hyperparameterSettings =</span></span></span>
-<span class="r-in"><span><span class="co">#   PatientLevelPrediction::createHyperparameterSettings(</span></span></span>
-<span class="r-in"><span><span class="co">#     search = "random", sampleSize = 50, randomSeed = 42</span></span></span>
-<span class="r-in"><span><span class="co">#   ))</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

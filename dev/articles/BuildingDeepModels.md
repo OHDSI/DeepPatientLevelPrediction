@@ -308,7 +308,7 @@ weights
 
 `seed` : seed for weight initialization
 
-`device` : Which device to use, such as a `cpu` or a `gpu`
+`device` : Which device to use, such as `"cpu"` or `"cuda"`
 
 `batchSize` : Size of batch of data used per iteration during training
 

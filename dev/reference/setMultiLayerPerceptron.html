@@ -96,7 +96,8 @@ class, estimator settings, and <code>PatientLevelPrediction</code> interface hoo
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The defaults define one model. To search hyperparameters, give several
 values; <code>PatientLevelPrediction</code> searches them according to its
-<code>hyperparameterSettings</code>.</p>
+<code>hyperparameterSettings</code> (for example,
+<code>PatientLevelPrediction::createHyperparameterSettings(search = "random", sampleSize = 50, randomSeed = 42)</code> for large grids).</p>
     </div>
 
     <div class="section level2">
@@ -117,11 +118,6 @@ values; <code>PatientLevelPrediction</code> searches them according to its
 <span class="r-in"><span>    epochs <span class="op">=</span> <span class="fl">30</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="co"># fit a random search of its combinations with</span></span></span>
-<span class="r-in"><span><span class="co"># PatientLevelPrediction::runPlp(..., hyperparameterSettings =</span></span></span>
-<span class="r-in"><span><span class="co">#   PatientLevelPrediction::createHyperparameterSettings(</span></span></span>
-<span class="r-in"><span><span class="co">#     search = "random", sampleSize = 50, randomSeed = 42</span></span></span>
-<span class="r-in"><span><span class="co">#   ))</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>
