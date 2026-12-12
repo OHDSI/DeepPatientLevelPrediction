@@ -18,6 +18,10 @@ roundTrip <- function(modelSettings, analysisId, trainData = simTrainData$Train,
                       plpData = simPlpData, population = simPopulation) {
   directory <- tempfile(analysisId)
   dir.create(directory)
+  withr::defer(
+    unlink(directory, recursive = TRUE, force = TRUE),
+    envir = testthat::teardown_env()
+  )
   fitted <- quietly(PatientLevelPrediction::fitPlp(
     trainData = trainData,
     modelSettings = modelSettings,
@@ -93,7 +97,7 @@ test_that("custom embedding models predict without the original embeddings file"
     dplyr::filter(.data$analysisId == 102) %>%
     dplyr::pull("conceptId") %>%
     unique()
-  embeddingFile <- tempfile(fileext = ".pt")
+  embeddingFile <- withr::local_tempfile(fileext = ".pt")
   torch$manual_seed(42L)
   rawVec <- torch$randn(length(conceptIds), 4L)
   norms <- rawVec$norm(dim = -1L, keepdim = TRUE)$clamp(min = 1e-6)
@@ -381,58 +385,77 @@ warning_msgs = [str(w.message) for w in caught]
   expect_length(oneProb, 1)
   expect_true(is.finite(oneProb) && oneProb >= 0 && oneProb <= 1)
 
-  # Legacy checkpoint with _orig_mod. prefix and legacy fine-tuned checkpoint
-  legacyFixture <- test_path(
-    "fixtures", "v24", "resnet", "model", "DeepEstimatorModel.pt.bin"
-  )
+  # Synthetic legacy 2.x checkpoints (standard, _orig_mod., and fine-tuned)
   legacyDir <- withr::local_tempdir()
   srcLegacy <- file.path(legacyDir, "source.pt")
-  file.copy(legacyFixture, srcLegacy)
-
-  # Add _orig_mod. prefix to a copy and verify identical predictions
   compiledLegacy <- file.path(legacyDir, "compiled.pt")
-  reticulate::py_run_string(sprintf("
-import torch
-ckpt = torch.load(%s, map_location='cpu', weights_only=False)
-ckpt['model_state_dict'] = {'_orig_mod.' + k: v for k, v in ckpt['model_state_dict'].items()}
-torch.save(ckpt, %s)
-", pyQuote(srcLegacy), pyQuote(compiledLegacy)))
-
-  # Synthetic legacy fine-tuned checkpoint pointing at source.pt (with modified head weights)
   ftLegacy <- file.path(legacyDir, "finetuned.pt")
-  reticulate::py_run_string(sprintf("
+  legacyCheck <- reticulate::py_run_string(sprintf("
+import json, pathlib, sys, warnings
 import torch
-ckpt = torch.load(%s, map_location='cpu', weights_only=False)
-sd = dict(ckpt['model_state_dict'])
-sd['head.bias'] = sd['head.bias'] + 0.5
-ft_ckpt = {
+from Dataset import FeatureInfo
+import Predictor
+
+v1_dir = pathlib.Path(%s)
+meta = json.loads((v1_dir / 'metadata.json').read_text(encoding='utf-8'))
+sd = torch.load(v1_dir / 'weights.pt', map_location='cpu', weights_only=True)
+model_params = dict(meta['model_kwargs'])
+model_params['model_type'] = meta['model_class']
+model_params['feature_info'] = FeatureInfo.from_dict(meta['feature_info'])
+
+src_ckpt = {
     'model_state_dict': sd,
-    'model_parameters': {'model_path': %s, 'model_type': 'ResNet', 'feature_info': ckpt['model_parameters']['feature_info']},
+    'model_parameters': model_params,
+    'estimator_settings': {'device': 'cpu', 'batch_size': 64},
+    'epoch': 1,
+}
+torch.save(src_ckpt, %s)
+
+compiled_ckpt = dict(src_ckpt)
+compiled_ckpt['model_state_dict'] = {'_orig_mod.' + k: v for k, v in sd.items()}
+torch.save(compiled_ckpt, %s)
+
+ft_sd = dict(sd)
+ft_sd['head.bias'] = ft_sd['head.bias'] + 0.5
+ft_ckpt = {
+    'model_state_dict': ft_sd,
+    'model_parameters': {'model_path': %s, 'model_type': 'ResNet', 'feature_info': model_params['feature_info']},
     'estimator_settings': {'init_strategy': {'name': 'finetune'}, 'finetune_model_path': %s, 'device': 'cpu', 'batch_size': 64},
     'epoch': 1,
 }
 torch.save(ft_ckpt, %s)
-", pyQuote(srcLegacy), pyQuote(legacyDir), pyQuote(srcLegacy), pyQuote(ftLegacy)))
 
-  fixtureData <- PatientLevelPrediction::loadPlpData(
-    test_path("fixtures", "v24", "plpData")
-  )
-  fixturePop <- PatientLevelPrediction::createStudyPopulation(
-    fixtureData, outcomeId = 3, populationSettings = simulatedPopulationSettings()
-  )
-  baseModel <- PatientLevelPrediction::loadPlpModel(
-    test_path("fixtures", "v24", "resnet")
-  )
-  mapped <- PatientLevelPrediction::MapIds(
-    fixtureData$covariateData,
-    cohort = fixturePop,
-    mapping = baseModel$covariateImportance[, c("columnId", "covariateId")]
-  )
-  ds <- createDataset(mapped, plpModel = baseModel, numRows = nrow(fixturePop))
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter('always')
+    pred_base = Predictor.Predictor.load(%s, device='cpu')
+legacy_warn_messages = [str(w.message) for w in caught]
 
-  pBase <- as.numeric(predictorMod$Predictor$load(srcLegacy, device = "cpu")$predict_proba(ds))
-  pComp <- as.numeric(predictorMod$Predictor$load(compiledLegacy, device = "cpu")$predict_proba(ds))
-  pFt <- as.numeric(predictorMod$Predictor$load(ftLegacy, device = "cpu")$predict_proba(ds))
+with warnings.catch_warnings():
+    warnings.simplefilter('ignore')
+    pred_comp = Predictor.Predictor.load(%s, device='cpu')
+    pred_ft = Predictor.Predictor.load(%s, device='cpu')
+
+# resolve_model_class() must not permanently add inst/python to sys.path
+python_dir = str(pathlib.Path(Predictor.__file__).resolve().parent)
+saved_path = list(sys.path)
+sys.path[:] = [p for p in sys.path if p != python_dir]
+try:
+    Predictor.resolve_model_class('ResNet')
+    sys_path_clean = python_dir not in sys.path
+finally:
+    sys.path[:] = saved_path
+", pyQuote(v1ModelDir), pyQuote(srcLegacy), pyQuote(compiledLegacy),
+   pyQuote(legacyDir), pyQuote(srcLegacy), pyQuote(ftLegacy),
+   pyQuote(srcLegacy), pyQuote(compiledLegacy), pyQuote(ftLegacy)), local = TRUE)
+
+  expect_true(any(grepl("weights_only=False", legacyCheck$legacy_warn_messages, fixed = TRUE)))
+  expect_true(legacyCheck$sys_path_clean)
+
+  pV1 <- as.numeric(pred$predict_proba(simDataset, verbose = FALSE))
+  pBase <- as.numeric(legacyCheck$pred_base$predict_proba(simDataset, verbose = FALSE))
+  pComp <- as.numeric(legacyCheck$pred_comp$predict_proba(simDataset, verbose = FALSE))
+  pFt <- as.numeric(legacyCheck$pred_ft$predict_proba(simDataset, verbose = FALSE))
+  expect_equal(pBase, pV1, tolerance = 1e-6)
   expect_equal(pComp, pBase, tolerance = 1e-6)
   expect_false(isTRUE(all.equal(pFt, pBase, tolerance = 1e-3)))
 })

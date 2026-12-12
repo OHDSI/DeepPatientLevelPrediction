@@ -16,46 +16,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-#' Create Default ResNet Settings
-#'
-#' Deprecated: [setResNet()] now defaults to the same model.
-#'
-#' @param estimatorSettings Estimator settings created by [setEstimator()].
-#'
-#' @return A `modelSettings` object for use with `PatientLevelPrediction`.
-#'
-#' @keywords internal
-#' @export
-setDefaultResNet <- function(estimatorSettings =
-                               setEstimator(
-                                 learningRate = "auto",
-                                 weightDecay = 1e-6,
-                                 device = "cpu",
-                                 batchSize = 1024,
-                                 epochs = 50,
-                                 seed = NULL
-                               )) {
-  warning(
-    "`setDefaultResNet()` is deprecated. Use `setResNet()`, which now ",
-    "defaults to the same model.",
-    call. = FALSE
-  )
-  setResNet(estimatorSettings = estimatorSettings)
-}
-
-
 #' Create ResNet Settings
 #'
 #' Creates model and hyperparameter-search settings for a residual network.
 #'
 #' @details
-#' The architecture is based on
-#' [Gorishniy et al. (2021)](https://arxiv.org/abs/2106.11959).
-#'
 #' The defaults define one model, selected for patient-level prediction tasks.
 #' To search hyperparameters, give several values; `PatientLevelPrediction`
-#' searches them as its hyperparameter settings say. The example shows the
-#' search space that the package used to search by default.
+#' searches them according to its `hyperparameterSettings`.
+#'
+#' @references
+#' Gorishniy Y, Rubachev I, Khrulkov V, Babenko A (2021). Revisiting Deep
+#' Learning Models for Tabular Data. \doi{10.48550/arXiv.2106.11959}.
 #'
 #' @param numLayers Number of residual layers.
 #' @param sizeHidden Width of the hidden representation.
@@ -67,26 +39,23 @@ setDefaultResNet <- function(estimatorSettings =
 #'   each residual layer.
 #' @param sizeEmbedding Embedding dimension.
 #' @param estimatorSettings Estimator settings created by [setEstimator()].
-#' @param hyperParamSearch,randomSample,randomSampleSeed Deprecated. Set the
-#'   search with `hyperparameterSettings =
-#'   PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`. A
-#'   random search given with these is still drawn from the combinations when
-#'   the settings are created.
 #'
-#' @return A `modelSettings` object for use with `PatientLevelPrediction`.
+#' @return A `modelSettings` S3 list for use with `PatientLevelPrediction`,
+#'   containing `param` (the hyperparameter grid) and `settings` (the model
+#'   class, estimator settings, and `PatientLevelPrediction` interface hooks).
 #'
 #' @examples
 #' # one model, with the default hyperparameters
 #' resnetSettings <- setResNet()
 #'
-#' # a search space of 154,880 combinations
+#' # a hyperparameter search space (use random search in runPlp() for larger grids)
 #' resnetSearch <- setResNet(
-#'   numLayers = 1:8,
-#'   sizeHidden = 2^(6:10),
-#'   hiddenFactor = 1:4,
-#'   residualDropout = seq(0, 0.5, 0.05),
-#'   hiddenDropout = seq(0, 0.5, 0.05),
-#'   sizeEmbedding = 2^(6:9),
+#'   numLayers = c(2, 4, 6),
+#'   sizeHidden = c(128, 256, 512),
+#'   hiddenFactor = c(1, 2),
+#'   residualDropout = c(0.1, 0.2),
+#'   hiddenDropout = c(0.2, 0.4),
+#'   sizeEmbedding = c(128, 256),
 #'   estimatorSettings = setEstimator(
 #'     learningRate = "auto",
 #'     weightDecay = c(1e-6, 1e-3),
@@ -94,10 +63,10 @@ setDefaultResNet <- function(estimatorSettings =
 #'     epochs = 30
 #'   )
 #' )
-#' # fit a random search of 100 of its combinations with
+#' # fit a random search of its combinations with
 #' # PatientLevelPrediction::runPlp(..., hyperparameterSettings =
 #' #   PatientLevelPrediction::createHyperparameterSettings(
-#' #     search = "random", sampleSize = 100, randomSeed = 42
+#' #     search = "random", sampleSize = 50, randomSeed = 42
 #' #   ))
 #' @export
 setResNet <- function(numLayers = 6,
@@ -114,10 +83,7 @@ setResNet <- function(numLayers = 6,
                           batchSize = 1024,
                           epochs = 50,
                           seed = NULL
-                        ),
-                      hyperParamSearch = NULL,
-                      randomSample = NULL,
-                      randomSampleSeed = NULL) {
+                        )) {
   checkIsClass(numLayers, c("integer", "numeric"))
   checkHigherEqual(numLayers, 1)
 
@@ -147,9 +113,6 @@ setResNet <- function(numLayers = 6,
   createDeepModelSettings(
     modelClass = "ResNet",
     paramGrid = paramGrid,
-    estimatorSettings = estimatorSettings,
-    hyperParamSearch = hyperParamSearch,
-    randomSample = randomSample,
-    randomSampleSeed = randomSampleSeed
+    estimatorSettings = estimatorSettings
   )
 }

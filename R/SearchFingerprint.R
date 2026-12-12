@@ -33,7 +33,10 @@
 #' @param labels The labels of the training data.
 #' @param settings The `settings` of the model settings.
 #'
-#' @return A list of plain data.
+#' @return A named list of plain data with three elements: `data` (a character
+#'   digest of the processed tensors and feature mapping), `settings` (the
+#'   normalized model and estimator settings), and `files` (character vector of
+#'   content hashes for external embedding or fine-tuning files).
 #' @keywords internal
 #' @export
 fingerprintDeepData <- function(dataMatrix, labels, settings) {
@@ -44,6 +47,7 @@ fingerprintDeepData <- function(dataMatrix, labels, settings) {
     settings$seed <- NULL
   }
   estimatorSettings$device <- NULL
+  estimatorSettings$verbose <- NULL
   settings$estimatorSettings <- estimatorSettings
   list(
     data = as.character(dataMatrix$dataset$fingerprint()),

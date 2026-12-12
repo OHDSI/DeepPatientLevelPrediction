@@ -10,10 +10,7 @@ setMultiLayerPerceptron(
   dropout = 0.1,
   sizeEmbedding = 256,
   estimatorSettings = setEstimator(learningRate = "auto", weightDecay = 1e-06, batchSize
-    = 1024, epochs = 50, device = "cpu"),
-  hyperParamSearch = NULL,
-  randomSample = NULL,
-  randomSampleSeed = NULL
+    = 1024, epochs = 50, device = "cpu")
 )
 }
 \arguments{
@@ -26,14 +23,11 @@ setMultiLayerPerceptron(
 \item{sizeEmbedding}{Embedding dimension.}
 
 \item{estimatorSettings}{Estimator settings created by \code{\link[=setEstimator]{setEstimator()}}.}
-
-\item{hyperParamSearch, randomSample, randomSampleSeed}{Deprecated. Set the
-search with \code{hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()} in \code{runPlp()}. A
-random search given with these is still drawn from the combinations when
-the settings are created.}
 }
 \value{
-A \code{modelSettings} object for use with \code{PatientLevelPrediction}.
+A \code{modelSettings} S3 list for use with \code{PatientLevelPrediction},
+containing \code{param} (the hyperparameter grid) and \code{settings} (the model
+class, estimator settings, and \code{PatientLevelPrediction} interface hooks).
 }
 \description{
 Creates model and hyperparameter-search settings for a multilayer
@@ -41,20 +35,19 @@ perceptron.
 }
 \details{
 The defaults define one model. To search hyperparameters, give several
-values; \code{PatientLevelPrediction} searches them as its hyperparameter
-settings say. The example shows the search space that the package used to
-search by default.
+values; \code{PatientLevelPrediction} searches them according to its
+\code{hyperparameterSettings}.
 }
 \examples{
 # one model, with the default hyperparameters
 mlpSettings <- setMultiLayerPerceptron()
 
-# a search space of 1,792 combinations
+# a hyperparameter search space (use random search in runPlp() for larger grids)
 mlpSearch <- setMultiLayerPerceptron(
-  numLayers = 1:8,
-  sizeHidden = 2^(6:9),
-  dropout = seq(0, 0.3, 0.05),
-  sizeEmbedding = 2^(6:9),
+  numLayers = c(1, 3, 5),
+  sizeHidden = c(128, 256, 512),
+  dropout = c(0, 0.1, 0.2),
+  sizeEmbedding = c(128, 256),
   estimatorSettings = setEstimator(
     learningRate = "auto",
     weightDecay = c(1e-6, 1e-3),
@@ -62,10 +55,10 @@ mlpSearch <- setMultiLayerPerceptron(
     epochs = 30
   )
 )
-# fit a random search of 100 of its combinations with
+# fit a random search of its combinations with
 # PatientLevelPrediction::runPlp(..., hyperparameterSettings =
 #   PatientLevelPrediction::createHyperparameterSettings(
-#     search = "random", sampleSize = 100, randomSeed = 42
+#     search = "random", sampleSize = 50, randomSeed = 42
 #   ))
 
 }

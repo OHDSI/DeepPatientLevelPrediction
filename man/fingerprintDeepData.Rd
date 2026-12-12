@@ -14,7 +14,10 @@ fingerprintDeepData(dataMatrix, labels, settings)
 \item{settings}{The \code{settings} of the model settings.}
 }
 \value{
-A list of plain data.
+A named list of plain data with three elements: \code{data} (a character
+digest of the processed tensors and feature mapping), \code{settings} (the
+normalized model and estimator settings), and \code{files} (character vector of
+content hashes for external embedding or fine-tuning files).
 }
 \description{
 The \code{fingerprint} hook of the package's models for \code{PatientLevelPrediction},

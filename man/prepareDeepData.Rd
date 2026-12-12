@@ -14,8 +14,10 @@ prepareDeepData(trainData, map = NULL, settings)
 \item{settings}{The \code{settings} of the model settings.}
 }
 \value{
-A list with the dataset in \code{dataMatrix}, the \code{labels} and the
-covariate reference in \code{covariateRef}.
+A named list with \code{dataMatrix} (a \code{deepData} object wrapping the
+prepared PyTorch dataset), \code{labels} (the training cohort labels data
+frame), and \code{covariateRef} (the covariate reference data frame ordered by
+\code{columnId}).
 }
 \description{
 The \code{prepareData} hook of the package's models for

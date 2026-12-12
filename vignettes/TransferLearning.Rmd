@@ -2,27 +2,13 @@
 title: "How to use DeepPatientLevelPrediction for Transfer Learning"
 author: "Egill Fridgeirsson"
 date: '`r Sys.Date()`'
-header-includes:
-  - \usepackage{fancyhdr}
-  - \pagestyle{fancy}
-  - \fancyhead{}
-  - \fancyfoot[CO,CE]{PatientLevelPrediction Package Version `r  utils::packageVersion("PatientLevelPrediction")`}
-  - \fancyfoot[CO,CE]{DeepPatientLevelPrediction Package Version `r  utils::packageVersion("DeepPatientLevelPrediction")`}
-  - \fancyfoot[LE,RO]{\thepage}
-  - \renewcommand{\headrulewidth}{0.4pt}
-  - \renewcommand{\footrulewidth}{0.4pt}
-output:
-  html_document:
-    number_sections: yes
-    toc: yes
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteIndexEntry{How to use DeepPatientLevelPrediction for Transfer Learning}
+  %\VignetteEncoding{UTF-8}
 ---
 
-```{=html}
-<!--
-%\VignetteEngine{knitr::rmarkdown}
-%\VignetteIndexEntry{Transfer Learning}
--->
-```
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 ```
@@ -137,7 +123,7 @@ plpDataTransfer <- PatientLevelPrediction::getPlpData(
 
 ```
 
-Now we can set up our transfer learning model development. For this we need to use a different modelSettings function. `setFinetuner`. We also need to know the path to the previously developed model. This should be of the form `outputDir/analysisId/plpResult/model` where outputDir is the directory specified when we develop our model and analysisId is the id we gave the analysis. In this case it is `1` and the path to the model is: `./output/1/plpResult/model`.
+Now we can set up our transfer learning model development. For this we need to use a different modelSettings function, `setFinetuner`. We also need to know the path to the previously developed model. This has the form `file.path(outputDirectory, analysisId, "plpResult", "model")`, where `outputDirectory` is the directory specified when we developed our model and `analysisId` is `"1"`.
 
 ```{r, message=FALSE, eval=FALSE}
 modelSettingsTransfer <- setFinetuner(modelPath = file.path(
@@ -189,7 +175,7 @@ Now you have fine-tuned a model on a new cohort using transfer learning. This ca
 Considerable work has been dedicated to providing the
 `DeepPatientLevelPrediction` package.
 
-```{r tidy=TRUE,eval=TRUE}
+```{r}
 citation("DeepPatientLevelPrediction")
 ```
 

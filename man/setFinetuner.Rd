@@ -12,14 +12,16 @@ setFinetuner(modelPath, estimatorSettings = setEstimator())
 \item{estimatorSettings}{Estimator settings created by \code{\link[=setEstimator]{setEstimator()}}.}
 }
 \value{
-A \code{modelSettings} object that initializes from the saved model.
+A \code{modelSettings} S3 list for use with \code{PatientLevelPrediction},
+containing \code{param} (the source model path and any tuned estimator
+settings) and \code{settings} (the source model class, fine-tuning
+\code{estimatorSettings}, optional \code{temporalSettings}, and interface hooks).
 }
 \description{
 Creates settings for fine-tuning a previously fitted deep learning model.
 }
 \examples{
-\dontshow{if (rlang::is_installed("FeatureExtraction")) withAutoprint(\{ # examplesIf}
-\dontrun{
+\dontshow{if (reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch") && rlang::is_installed("FeatureExtraction")) withAutoprint(\{ # examplesIf}
 # Requires FeatureExtraction and the package's Python dependencies,
 # including PyTorch.
 # See vignette("Installing") for setup instructions.
@@ -86,6 +88,5 @@ finetuneSettings$settings$modelClass
 Andromeda::close(splitData$Train$covariateData)
 Andromeda::close(plpData$covariateData)
 unlink(analysisPath, recursive = TRUE)
-}
 \dontshow{\}) # examplesIf}
 }

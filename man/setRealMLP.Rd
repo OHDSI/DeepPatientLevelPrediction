@@ -28,57 +28,70 @@ setRealMLP(
   tokenAggregation = "auto",
   featureScaleMode = "auto",
   estimatorSettings = setEstimator(learningRate = 0.002, weightDecay = 0.02, batchSize =
-    256L, epochs = 256L, scheduler = NULL, earlyStopping = NULL, metric = "loss"),
-  hyperParamSearch = NULL,
-  randomSample = NULL,
-  randomSampleSeed = NULL,
-  device = NULL
+    256L, epochs = 256L, scheduler = NULL, earlyStopping = NULL, metric = "loss")
 )
 }
 \arguments{
-\item{numLayers}{hidden layers (default 3)}
+\item{numLayers}{Number of hidden layers (default \code{3L}).}
 
-\item{sizeHidden}{hidden width (default 256)}
+\item{sizeHidden}{Width of each hidden layer (default \code{256L}).}
 
-\item{dropout}{base dropout p (default 0.15; scheduled with flat_cos)}
+\item{dropout}{Base dropout probability (default \code{0.15}; scheduled with a
+flat-cosine schedule).}
 
-\item{sizeEmbedding}{embedding dim for compatibility with existing Embedding (default 64)}
+\item{sizeEmbedding}{Embedding dimension for compatibility with the shared
+embedding layer (default \code{64L}).}
 
-\item{labelSmoothing}{epsilon for label smoothing (default 0.0 for AUROC mode)}
+\item{labelSmoothing}{Label-smoothing epsilon (default \code{0.0}).}
 
-\item{numericEmbeddingMode}{numeric token embedding mode: "scale", "pl", or "pbld"}
+\item{numericEmbeddingMode}{Numeric token embedding mode: \code{"scale"},
+\code{"pl"} (periodic-linear), or \code{"pbld"} (periodic-linear-bias-dense).}
 
-\item{numericNumFrequencies}{periodic frequency count for PL/PBLD modes}
+\item{numericNumFrequencies}{Number of periodic frequencies for \code{"pl"} and
+\code{"pbld"} numeric embeddings.}
 
-\item{numericPeriodicInitStd}{std used to initialize periodic frequencies}
+\item{numericPeriodicInitStd}{Standard deviation used to initialize periodic
+frequencies.}
 
-\item{numericPbldHiddenDim}{hidden width for PBLD per-feature block}
+\item{numericPbldHiddenDim}{Hidden width for each per-feature \code{"pbld"}
+block.}
 
-\item{numericPbldEmbeddingDim}{low-dimensional PBLD output width before projection}
+\item{numericPbldEmbeddingDim}{Low-dimensional \code{"pbld"} output width before
+projection.}
 
-\item{dataDependentInitMode}{data-dependent init mode: "paper_lsuv" or "current"}
+\item{dataDependentInitMode}{Data-dependent initialization mode:
+\code{"paper_lsuv"} (layer-sequential unit-variance) or \code{"current"}.}
 
-\item{dataDependentInitTargetVar}{target pre-activation variance per neuron}
+\item{dataDependentInitTargetVar}{Target pre-activation variance per neuron.}
 
-\item{dataDependentInitMaxRows}{max sampled rows for init statistics (0 means all sampled rows)}
+\item{dataDependentInitMaxRows}{Maximum sampled rows used for initialization
+statistics (\code{0} uses all sampled rows).}
 
-\item{dataDependentInitGainClip}{optional clip on LSUV gain multipliers (>1 enables clipping)}
+\item{dataDependentInitGainClip}{Optional clip on layer-sequential
+unit-variance gain multipliers (values greater than \code{1} enable clipping).}
 
-\item{dataDependentInitBiasRefitSteps}{bias recenter iterations during data-dependent init}
+\item{dataDependentInitBiasRefitSteps}{Number of bias-recentering iterations
+during data-dependent initialization.}
 
-\item{scalingLrMult}{LR multiplier for scaling parameters (default 6.0)}
+\item{scalingLrMult}{Learning-rate multiplier for feature-scaling parameters
+(default \code{6.0}).}
 
-\item{biasLrMult}{LR multiplier for bias parameters (default 0.1)}
+\item{biasLrMult}{Learning-rate multiplier for bias parameters (default
+\code{0.1}).}
 
-\item{actLrMult}{LR multiplier for parametric activation parameters (default 0.1)}
+\item{actLrMult}{Learning-rate multiplier for parametric activation
+parameters (default \code{0.1}).}
 
-\item{embeddingLrMult}{LR multiplier for embedding parameters (default 0.1)}
+\item{embeddingLrMult}{Learning-rate multiplier for embedding parameters
+(default \code{0.1}).}
 
-\item{paperMode}{if TRUE, enforce paper-aligned defaults where possible}
+\item{paperMode}{If \code{TRUE}, enforce paper-aligned defaults where possible.}
 
-\item{tokenAggregation}{token aggregation mode: "auto", "mean", "sum", "sum_len_norm"}
+\item{tokenAggregation}{Token aggregation mode: \code{"auto"}, \code{"mean"}, \code{"sum"},
+or \code{"sum_len_norm"}.}
 
-\item{featureScaleMode}{feature scale mode: "auto", "scalar", "vector"}
+\item{featureScaleMode}{Feature scale mode: \code{"auto"}, \code{"scalar"}, or
+\code{"vector"}.}
 
 \item{estimatorSettings}{Estimator settings created by \code{\link[=setEstimator]{setEstimator()}}.
 The default trains as in the RealMLP paper: AdamW with learning rate
@@ -87,25 +100,19 @@ epoch with the lowest validation loss. RealMLP follows its own
 learning-rate schedule, so a \code{scheduler} is ignored with a warning, and
 its own loss, so \code{criterion} is not used. Early stopping is possible, but
 the paper trains for all epochs.}
-
-\item{hyperParamSearch, randomSample, randomSampleSeed}{Deprecated. Set the
-search with \code{hyperparameterSettings = PatientLevelPrediction::createHyperparameterSettings()} in \code{runPlp()}. A
-random search given with these is still drawn from the combinations when
-the settings are created.}
-
-\item{device}{Deprecated. Use \code{estimatorSettings = setEstimator(device = )}.}
 }
 \value{
-A \code{modelSettings} object for use with \code{PatientLevelPrediction}.
+A \code{modelSettings} S3 list for use with \code{PatientLevelPrediction},
+containing \code{param} (the hyperparameter grid) and \code{settings} (the model
+class, estimator settings, and \code{PatientLevelPrediction} interface hooks).
 }
 \description{
 Creates model and hyperparameter-search settings for RealMLP binary
 classification.
 }
 \details{
-The implementation is based on
-\href{https://arxiv.org/abs/2407.04491}{Holzmuller et al. (2024)}.
-Preprocessing, including robust scaling and clipping, is handled upstream.
+Preprocessing, including robust scaling and clipping, is handled
+upstream.
 }
 \examples{
 realMlpSettings <- setRealMLP(
@@ -113,4 +120,9 @@ realMlpSettings <- setRealMLP(
   dropout = c(0.1, 0.2)
 )
 realMlpSettings$param$sizeHidden
+}
+\references{
+Holzmüller D, Grinsztajn L, Steinwart I (2024). Better by Default: Strong
+Pre-Tuned MLPs and Boosted Trees on Tabular Data.
+\doi{10.48550/arXiv.2407.04491}.
 }

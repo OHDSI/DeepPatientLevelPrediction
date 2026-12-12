@@ -5,7 +5,7 @@
 pythonPath <- system.file("python", package = "DeepPatientLevelPrediction")
 
 importModule <- function(module) {
-  reticulate::import_from_path(module, path = pythonPath)
+  .importPythonModule(module)
 }
 
 toyPython <- function() {
@@ -115,10 +115,6 @@ candidates <- function(modelSettings) {
 # The first hyperparameter candidate of model settings
 firstCandidate <- function(modelSettings) {
   param <- modelSettings$param
-  if (is.null(names(param))) {
-    # candidates drawn by the deprecated random search
-    return(param[[1]])
-  }
   lapply(param, function(values) values[[1]])
 }
 

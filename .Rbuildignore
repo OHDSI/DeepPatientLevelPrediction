@@ -7,9 +7,10 @@
 ^docs$
 ^pkgdown$
 ^extras$
-^deploy.sh$
+^deploy\.sh$
 ^compare_versions$
-^.mypy_cache$
+^\.mypy_cache$
+^\.ruff_cache$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
 ^inst/python/__pycache__
@@ -17,9 +18,8 @@
 ^doc$
 ^Meta$
 ^Dockerfile$
-^.devcontainer
-^.venv/
-^.results/$
-^.vscode/$
-^.mypy_cache$
+^\.devcontainer$
+^\.venv$
+^\.results$
+^\.vscode$
 ^codecov\.yml$

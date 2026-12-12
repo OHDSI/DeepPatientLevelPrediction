@@ -44,12 +44,10 @@ User Documentation
 ==================
 Documentation can be found on the [package website](https://ohdsi.github.io/DeepPatientLevelPrediction/).
 
-PDF versions of the documentation are also available, as mentioned above.
-
 Support
 =======
-* Developer questions/comments/feedback: <a href="https://forums.ohdsi.org/c/developers/7">OHDSI Forum</a>
-* We use the <a href="https://github.com/OHDSI/DeepPatientLevelPrediction/issues">GitHub issue tracker</a> for all bugs/issues/enhancements
+* Developer questions/comments/feedback: [OHDSI Forum](https://forums.ohdsi.org/c/developers/7)
+* We use the [GitHub issue tracker](https://github.com/OHDSI/DeepPatientLevelPrediction/issues) for all bugs/issues/enhancements
 
 Contributing
 ============

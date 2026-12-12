@@ -7,11 +7,11 @@ if (requireNamespace("testthat", quietly = TRUE)) {
       tempdir(),
       sprintf("torchinductor_cache_%s", Sys.getpid())
     )
-    Sys.setenv(TORCHINDUCTOR_CACHE_DIR = torchinductor_cache_dir)
-    on.exit({
-      unlink(torchinductor_cache_dir, recursive = TRUE, force = TRUE)
-      Sys.unsetenv("TORCHINDUCTOR_CACHE_DIR")
-    }, add = TRUE)
+    withr::local_envvar(TORCHINDUCTOR_CACHE_DIR = torchinductor_cache_dir)
+    on.exit(
+      unlink(torchinductor_cache_dir, recursive = TRUE, force = TRUE),
+      add = TRUE
+    )
 
     library(DeepPatientLevelPrediction)
 

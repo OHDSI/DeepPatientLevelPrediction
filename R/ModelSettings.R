@@ -27,14 +27,8 @@
 createDeepModelSettings <- function(modelClass,
                                     paramGrid,
                                     estimatorSettings,
-                                    hyperParamSearch = NULL,
-                                    randomSample = NULL,
-                                    randomSampleSeed = NULL,
                                     settings = list()) {
   param <- c(paramGrid, estimatorSettings$paramsToTune)
-  param <- applyDeprecatedSearch(
-    param, hyperParamSearch, randomSample, randomSampleSeed
-  )
   if (!is.null(names(param))) {
     warnLargeGrid(param)
   }
@@ -60,45 +54,6 @@ createDeepModelSettings <- function(modelClass,
     )
   )
   structure(list(param = param, settings = settings), class = "modelSettings")
-}
-
-# hyperParamSearch, randomSample and randomSampleSeed set the search before
-# PatientLevelPrediction's hyperparameter settings did. A random search given
-# with them is still drawn here, and PatientLevelPrediction's grid search then
-# fits exactly the drawn candidates.
-applyDeprecatedSearch <- function(param,
-                                  hyperParamSearch,
-                                  randomSample,
-                                  randomSampleSeed) {
-  if (is.null(hyperParamSearch) && is.null(randomSample) &&
-    is.null(randomSampleSeed)) {
-    return(param)
-  }
-  warning(
-    "`hyperParamSearch`, `randomSample` and `randomSampleSeed` are deprecated. ",
-    "Set the search with `hyperparameterSettings = ",
-    "PatientLevelPrediction::createHyperparameterSettings()` in `runPlp()`, ",
-    "for example `search = \"random\", sampleSize = 100`.",
-    call. = FALSE
-  )
-  hyperParamSearch <- hyperParamSearch %||%
-    if (is.null(randomSample)) "grid" else "random"
-  checkIsClass(hyperParamSearch, "character")
-  checkInStringVector(hyperParamSearch, c("random", "grid"))
-  randomSample <- randomSample %||% 100
-  checkIsClass(randomSample, c("numeric", "integer"))
-  checkHigherEqual(randomSample, 1)
-  checkIsClass(randomSampleSeed, c("numeric", "integer", "NULL"))
-  if (hyperParamSearch == "grid") {
-    return(param)
-  }
-  candidates <- PatientLevelPrediction::listCartesian(param)
-  # asking for more samples than there are combinations runs each once
-  randomSample <- min(randomSample, length(candidates))
-  suppressWarnings(withr::with_seed(randomSampleSeed, {
-    candidates <- candidates[sample(length(candidates), randomSample)]
-  }))
-  candidates
 }
 
 # PatientLevelPrediction's default search fits every combination, which for a

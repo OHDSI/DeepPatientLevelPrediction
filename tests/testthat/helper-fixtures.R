@@ -83,6 +83,7 @@ delayedAssign("simModelSettings", setResNet(
 delayedAssign("simFitEstimatorPath", local({
   path <- tempfile("simFitEstimator")
   dir.create(path)
+  withr::defer(unlink(path, recursive = TRUE, force = TRUE), envir = testthat::teardown_env())
   path
 }))
 

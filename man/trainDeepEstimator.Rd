@@ -16,7 +16,8 @@ trainDeepEstimator(dataMatrix, labels, hyperParameters, settings)
 \item{settings}{The \code{settings} of the model settings.}
 }
 \value{
-The fitted Python estimator.
+The fitted Python \code{Estimator} object (\code{python.builtin.object}) for
+the candidate hyperparameters.
 }
 \description{
 The \code{train} hook of the package's models for \code{PatientLevelPrediction}. It

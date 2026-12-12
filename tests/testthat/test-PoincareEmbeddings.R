@@ -16,6 +16,7 @@ delayedAssign("poincareEmbeddings", local({
     embeddings = torch$rand(length(conceptIds), 3L) - 0.5
   )
   file <- tempfile(fileext = ".pt")
+  withr::defer(unlink(file, force = TRUE), envir = testthat::teardown_env())
   torch$save(embeddings, file)
   list(file = file, embeddings = embeddings)
 }))

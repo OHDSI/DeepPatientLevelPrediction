@@ -7,7 +7,7 @@
 An object of class \code{python.builtin.module}
 }
 \value{
-The \code{torch} Python module.
+The \code{torch} Python module (\code{python.builtin.module}).
 }
 \description{
 The \code{torch} module object is the equivalent of
@@ -16,8 +16,8 @@ Accessing the module initializes Python and requires the Python dependencies
 listed in \code{SystemRequirements} in the package \code{DESCRIPTION} file.
 }
 \examples{
-\dontrun{
+\dontshow{if (reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch")) withAutoprint(\{ # examplesIf}
 # Requires the Python dependencies described in vignette("Installing").
 torch$randn(10L)
-}
+\dontshow{\}) # examplesIf}
 }

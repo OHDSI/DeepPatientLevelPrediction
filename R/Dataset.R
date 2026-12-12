@@ -19,18 +19,18 @@ createDataset <- function(data, labels,
                           plpModel = NULL,
                           temporalSettings = NULL,
                           numRows = NULL) {
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
-
-  newPath <- tempfile()
+  newPath <- tempfile("dplp_dataset_")
+  on.exit(unlink(newPath, force = TRUE), add = TRUE)
   Andromeda::saveAndromeda(data, newPath, maintainConnection = TRUE)
 
   attributes(data)$path <- attributes(data)$path %||% attributes(data)$dbname
 
   args <- list(
-    r_to_py(normalizePath(newPath))
+    r_to_py(normalizePath(newPath)),
+    verbose = isTRUE(getOption("DeepPatientLevelPrediction.verbose", TRUE))
   )
 
-  dataset <- reticulate::import_from_path("Dataset", path = path)$Data
+  dataset <- .importPythonModule("Dataset")$Data
   if ("timeId" %in% names(data$covariates)) {
     args$temporal_settings <- r_to_py(camelCaseToSnakeCaseNames(temporalSettings))
   }

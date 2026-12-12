@@ -36,9 +36,17 @@ def resolve_model_class(model_class: str) -> type[nn.Module]:
     if not module_path.is_file():
         raise ValueError(f"Unknown model class {model_class!r}: no {module_path.name} found")
     python_dir_str = str(python_dir)
-    if python_dir_str not in sys.path:
-        sys.path.insert(0, python_dir_str)
-    module = importlib.import_module(model_class)
+    added_to_path = python_dir_str not in sys.path
+    if added_to_path:
+        sys.path.append(python_dir_str)
+    try:
+        module = importlib.import_module(model_class)
+    finally:
+        if added_to_path:
+            try:
+                sys.path.remove(python_dir_str)
+            except ValueError:
+                pass
     cls = getattr(module, model_class, None)
     if not isinstance(cls, type) or not issubclass(cls, nn.Module) or cls is nn.Module:
         raise ValueError(
@@ -97,7 +105,13 @@ def batch_to_device(batch, device="cpu"):
     return batch
 
 
-def predict_proba(model: nn.Module, dataset, batch_size: int, device) -> np.ndarray:
+def predict_proba(
+    model: nn.Module,
+    dataset,
+    batch_size: int,
+    device,
+    verbose: bool = True,
+) -> np.ndarray:
     """Run batched inference and return a 1-D numpy array of probabilities."""
     dev = torch.device(device)
     if len(dataset) == 0:
@@ -117,7 +131,7 @@ def predict_proba(model: nn.Module, dataset, batch_size: int, device) -> np.ndar
     with torch.no_grad():
         predictions = []
         model.eval()
-        for batch in tqdm(dataloader):
+        for batch in tqdm(dataloader, disable=not verbose):
             batch = batch_to_device(batch, device=dev)
             pred = model(batch[0])
             if has_custom_proba:
@@ -376,6 +390,14 @@ def _load_legacy(
         raise ValueError(f"Cycle detected while loading legacy fine-tuned model at {resolved}")
     seen.add(resolved)
 
+    warnings.warn(
+        f"Loading legacy pre-3.0 checkpoint '{checkpoint_path.name}' with "
+        "weights_only=False (pickle deserialization). Only load legacy "
+        "checkpoints from trusted sources, and re-save the model to migrate "
+        "to the versioned weights_only=True format.",
+        UserWarning,
+        stacklevel=2,
+    )
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     state_dict = _strip_compiled_prefix(checkpoint["model_state_dict"])
     est_settings = checkpoint.get("estimator_settings") or {}
@@ -513,10 +535,11 @@ class Predictor:
             is_legacy=spec.get("_is_legacy", False),
         )
 
-    def predict_proba(self, dataset) -> np.ndarray:
+    def predict_proba(self, dataset, verbose: bool = True) -> np.ndarray:
         return predict_proba(
             self.model,
             dataset,
             batch_size=self.batch_size,
             device=self.device,
+            verbose=verbose,
         )

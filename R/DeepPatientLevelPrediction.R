@@ -16,12 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-#' DeepPatientLevelPrediction
-#'
-#' @description A package containing deep learning extensions for developing
-#' prediction models using data in the OMOP CDM
-#'
-#' @name DeepPatientLevelPrediction
+#' @keywords internal
 #' @importFrom dplyr %>%
 #' @importFrom reticulate r_to_py py_to_r
 #' @importFrom rlang .data
@@ -37,15 +32,13 @@
 #' Accessing the module initializes Python and requires the Python dependencies
 #' listed in `SystemRequirements` in the package `DESCRIPTION` file.
 #'
-#' @returns The `torch` Python module.
+#' @returns The `torch` Python module (`python.builtin.module`).
 #' @export
 #' @usage NULL
 #' @format An object of class `python.builtin.module`
-#' @examples
-#' \dontrun{
+#' @examplesIf reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch")
 #' # Requires the Python dependencies described in vignette("Installing").
 #' torch$randn(10L)
-#' }
 torch <- NULL
 
 .pythonRequirements <- c(
@@ -55,6 +48,14 @@ torch <- NULL
   "numpy",
   "torch>=2.7,<3",
   "tqdm"
+)
+
+.deepBindMessage <- paste0(
+  "torch was imported before DeepPatientLevelPrediction was loaded, so a ",
+  "workaround for a crash with the system OpenBLAS could not be applied. ",
+  "If torch crashes in batched matrix multiplication, restart R and load ",
+  "DeepPatientLevelPrediction first. See ",
+  "https://github.com/OHDSI/DeepPatientLevelPrediction/issues/191"
 )
 
 .pythonImportError <- function(error) {
@@ -70,26 +71,13 @@ torch <- NULL
   )
 }
 
-.initializePythonBindings <- function(
-    pyRequire = reticulate::py_require,
-    pyImport = reticulate::import) {
-  pyRequire(
-    .pythonRequirements,
-    python_version = ">=3.11"
-  )
-  pyImport(
-    "torch",
-    delay_load = list(on_error = .pythonImportError)
-  )
-}
-
 # Temporary workaround for #191. cblas_sgemm_batch crashes on small matrices in
 # DYNAMIC_ARCH builds of OpenBLAS without the fix from OpenBLAS PR #5980, such
 # as 0.3.32 in Ubuntu 26.04. torch also exports this symbol, but R has already
 # loaded OpenBLAS, so torch calls that copy unless imported with RTLD_DEEPBIND.
 # Remove this once supported distributions ship the fix. Import failures are
 # ignored here so that they are reported by the delayed torch import instead.
-.importTorchWithDeepBind <- function(...) {
+.importTorchWithDeepBind <- function(quiet = FALSE) {
   result <- reticulate::py_run_string(
     "
 import os, sys
@@ -111,27 +99,79 @@ if hasattr(os, 'RTLD_DEEPBIND'):
     local = TRUE,
     convert = FALSE
   )
-  if (reticulate::py_to_r(result["imported_without_deepbind"])) {
-    packageStartupMessage(
-      "torch was imported before DeepPatientLevelPrediction was loaded, so a ",
-      "workaround for a crash with the system OpenBLAS could not be applied. ",
-      "If torch crashes in batched matrix multiplication, restart R and load ",
-      "DeepPatientLevelPrediction first. See ",
-      "https://github.com/OHDSI/DeepPatientLevelPrediction/issues/191"
-    )
+  withoutDeepBind <- isTRUE(reticulate::py_to_r(result["imported_without_deepbind"]))
+  if (withoutDeepBind && !isTRUE(quiet)) {
+    message(.deepBindMessage)
   }
-  invisible()
+  invisible(withoutDeepBind)
+}
+
+# Called by reticulate's delay_load before importing torch; ignore Python
+# initialization errors here so reticulate's on_error handler reports them.
+.beforeTorchLoad <- function() {
+  tryCatch(
+    {
+      warned <- .importTorchWithDeepBind(quiet = isTRUE(.globals$deepBindWarned))
+      if (isTRUE(warned)) {
+        .globals$deepBindWarned <- TRUE
+      }
+    },
+    error = function(e) invisible(FALSE)
+  )
+}
+
+.importPythonModule <- function(module) {
+  path <- system.file("python", package = "DeepPatientLevelPrediction")
+  warned <- .importTorchWithDeepBind(quiet = isTRUE(.globals$deepBindWarned))
+  if (isTRUE(warned)) {
+    .globals$deepBindWarned <- TRUE
+  }
+  reticulate::import_from_path(module, path = path)
+}
+
+.initializePythonBindings <- function(
+    pyRequire = reticulate::py_require,
+    pyImport = reticulate::import,
+    pyAvailable = reticulate::py_available,
+    pyModuleAvailable = reticulate::py_module_available,
+    importDeepBind = .importTorchWithDeepBind) {
+  pyRequire(
+    .pythonRequirements,
+    python_version = ">=3.11"
+  )
+  if (isTRUE(pyAvailable(initialize = FALSE))) {
+    # Python is already initialized, so reticulate::import() ignores delay_load.
+    # Apply RTLD_DEEPBIND before importing torch, and avoid failing package load
+    # when the pre-initialized Python environment does not have torch installed.
+    .globals$torchWithoutDeepBind <- isTRUE(importDeepBind(quiet = TRUE))
+    if (!isTRUE(pyModuleAvailable("torch"))) {
+      return(NULL)
+    }
+    return(pyImport(
+      "torch",
+      delay_load = list(on_error = .pythonImportError)
+    ))
+  }
+  pyImport(
+    "torch",
+    delay_load = list(
+      before_load = .beforeTorchLoad,
+      on_error = .pythonImportError
+    )
+  )
 }
 
 # Package hooks run before covr can instrument the namespace. # nocov start
 .onLoad <- function(libname, pkgname) {
+  .globals$torchWithoutDeepBind <- FALSE
+  .globals$deepBindWarned <- FALSE
   torch <<- .initializePythonBindings()
-  # The Python modules in inst/python import torch themselves, so this has to
-  # run before any of them, not when the delayed torch module is first used.
-  if (reticulate::py_available(initialize = FALSE)) {
-    .importTorchWithDeepBind()
-  } else {
-    setHook("reticulate.onPyInit", .importTorchWithDeepBind)
+}
+
+.onAttach <- function(libname, pkgname) {
+  if (isTRUE(.globals$torchWithoutDeepBind)) {
+    .globals$deepBindWarned <- TRUE
+    packageStartupMessage(.deepBindMessage)
   }
 }
 # nocov end

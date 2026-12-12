@@ -24,10 +24,12 @@
 #' @param modelPath Path to an existing saved `plpModel` directory.
 #' @param estimatorSettings Estimator settings created by [setEstimator()].
 #'
-#' @return A `modelSettings` object that initializes from the saved model.
+#' @return A `modelSettings` S3 list for use with `PatientLevelPrediction`,
+#'   containing `param` (the source model path and any tuned estimator
+#'   settings) and `settings` (the source model class, fine-tuning
+#'   `estimatorSettings`, optional `temporalSettings`, and interface hooks).
 #'
-#' @examplesIf rlang::is_installed("FeatureExtraction")
-#' \dontrun{
+#' @examplesIf reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("torch") && rlang::is_installed("FeatureExtraction")
 #' # Requires FeatureExtraction and the package's Python dependencies,
 #' # including PyTorch.
 #' # See vignette("Installing") for setup instructions.
@@ -94,7 +96,6 @@
 #' Andromeda::close(splitData$Train$covariateData)
 #' Andromeda::close(plpData$covariateData)
 #' unlink(analysisPath, recursive = TRUE)
-#' }
 #' @export
 setFinetuner <- function(modelPath,
                          estimatorSettings = setEstimator()) {

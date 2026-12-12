@@ -122,35 +122,6 @@ test_that("setRealMLP ignores a scheduler with a warning", {
   expect_no_warning(setRealMLP())
 })
 
-test_that("setRealMLP's device argument is deprecated", {
-  expect_warning(
-    settings <- setRealMLP(device = "cuda"),
-    "`device` is deprecated"
-  )
-  expect_equal(settings$settings$estimatorSettings$device, "cuda")
-  expect_warning(
-    settings <- setRealMLP(device = function() "cpu"),
-    "`device` is deprecated"
-  )
-  expect_equal(evalEstimatorSettings(settings$settings$estimatorSettings)$device, "cpu")
-})
-
-test_that("setRealMLP's deprecated random search samples grid combinations", {
-  expect_warning(
-    settings <- setRealMLP(
-      numLayers = c(1L, 2L),
-      sizeHidden = c(16L, 32L),
-      dropout = c(0.1, 0.2),
-      sizeEmbedding = 8L,
-      randomSample = 3L,
-      randomSampleSeed = 42L
-    ),
-    "deprecated"
-  )
-
-  expect_equal(length(settings$param), 3L)
-})
-
 test_that("setRealMLP validates vector-aware RealMLP parameters", {
   expect_error(
     setRealMLP(labelSmoothing = 1.1),

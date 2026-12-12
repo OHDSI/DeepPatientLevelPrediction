@@ -21,20 +21,20 @@
 #'
 #' @return
 #' A string
-#'
+#' @noRd
 camelCaseToSnakeCase <- function(string) {
   string <- gsub("([A-Z]+)([A-Z][a-z])", "\\1_\\2", string)
   string <- gsub("([a-z0-9])([A-Z])", "\\1_\\2", string)
   tolower(string)
 }
 
-#' Convert a camel case string to snake case
+#' Convert a snake case string to camel case
 #'
 #' @param string   The string to be converted
 #'
 #' @return
 #' A string
-#'
+#' @noRd
 snakeCaseToCamelCase <- function(string) {
   string <- tolower(string)
   for (letter in letters) {
@@ -50,6 +50,7 @@ snakeCaseToCamelCase <- function(string) {
 #'
 #' @return
 #' The same object, but with converted names.
+#' @noRd
 snakeCaseToCamelCaseNames <- function(object) {
   names(object) <- snakeCaseToCamelCase(names(object))
   return(object)
@@ -61,6 +62,7 @@ snakeCaseToCamelCaseNames <- function(object) {
 #'
 #' @return
 #' The same object, but with converted names.
+#' @noRd
 camelCaseToSnakeCaseNames <- function(object) {
   names(object) <- camelCaseToSnakeCase(names(object))
   return(object)
@@ -70,6 +72,7 @@ camelCaseToSnakeCaseNames <- function(object) {
 #'
 #' @param parameter the input parameter to check
 #' @param classes which classes it should belong to (one or more)
+#' @noRd
 checkIsClass <- function(parameter, classes) {
   name <- deparse(substitute(parameter))
   if (!inherits(x = parameter, what = classes)) {
@@ -83,6 +86,7 @@ checkIsClass <- function(parameter, classes) {
 #'
 #' @param parameter the input parameter to check, can be a vector
 #' @param value which value it should be higher than
+#' @noRd
 checkHigher <- function(parameter, value) {
   name <- deparse(substitute(parameter))
   if (!is.numeric(parameter) || anyNA(parameter) || any(parameter <= value)) {
@@ -96,6 +100,7 @@ checkHigher <- function(parameter, value) {
 #'
 #' @param parameter the input parameter to check, can be a vector
 #' @param value which value it should be higher or equal than
+#' @noRd
 checkHigherEqual <- function(parameter, value) {
   name <- deparse(substitute(parameter))
   if (!is.numeric(parameter) || anyNA(parameter) || any(parameter < value)) {
@@ -121,6 +126,7 @@ checkLower <- function(parameter, value) {
 
 #' helper function to check if a file exists
 #' @param file the file to check
+#' @noRd
 checkFileExists <- function(file) {
   if (!file.exists(file)) {
     ParallelLogger::logError(paste0("File ", file, " does not exist"))
@@ -224,6 +230,7 @@ noneToNA <- function(x, dtypes) {
 #'
 #' @return A list where each element is a fully-specified, named list for one
 #'         component configuration.
+#' @noRd
 expandComponentGrid <- function(componentSetting) {
   if (!is.list(componentSetting)) {
     return(list(list(name = componentSetting)))

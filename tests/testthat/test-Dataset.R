@@ -305,3 +305,31 @@ test_that("datasets join analysis IDs stored as integers and doubles", {
   dataset <- createDataset(data, createMockLabels())
   expect_equal(length(dataset), 8)
 })
+
+test_that("DBReader leaves caller directory untouched and createDataset cleans up temp files", {
+  skip_if_no_python()
+  data <- createMockData()
+  withr::defer(Andromeda::close(data))
+
+  inputDir <- withr::local_tempdir()
+  zipPath <- file.path(inputDir, "saved_andromeda")
+  Andromeda::saveAndromeda(data, zipPath, maintainConnection = TRUE)
+  beforeEntries <- sort(list.files(inputDir, all.files = TRUE, no.. = TRUE))
+
+  datasetMod <- importModule("Dataset")
+  withr::local_options(list(DeepPatientLevelPrediction.verbose = FALSE))
+  out <- capture.output({
+    ds <- datasetMod$Data(zipPath, labels = createMockLabels()$outcomeCount, verbose = FALSE)
+  })
+  expect_length(out, 0)
+  expect_equal(reticulate::py_len(ds), 8L)
+  afterEntries <- sort(list.files(inputDir, all.files = TRUE, no.. = TRUE))
+  expect_identical(afterEntries, beforeEntries)
+
+  # createDataset() must unlink its temporary saveAndromeda archive on exit
+  beforeArchives <- list.files(tempdir(), pattern = "^dplp_dataset_", full.names = TRUE)
+  ds2 <- createDataset(data, createMockLabels())
+  expect_equal(reticulate::py_len(ds2), 8L)
+  afterArchives <- list.files(tempdir(), pattern = "^dplp_dataset_", full.names = TRUE)
+  expect_length(setdiff(afterArchives, beforeArchives), 0)
+})
