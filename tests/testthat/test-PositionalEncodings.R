@@ -1,6 +1,5 @@
 skip_if_no_python()
 
-path <- system.file("python", package = "DeepPatientLevelPrediction")
 createTestHarness <- function(peModule,
                               mockFeatureInfo,
                               batchSize = 4L,
@@ -8,8 +7,8 @@ createTestHarness <- function(peModule,
                               dimToken = 32L,
                               numHeads = 4L,
                               onlyClassToken = FALSE) {
-  transformer <- reticulate::import_from_path("Transformer", path = path)$Transformer
-  transformerBlock <- reticulate::import_from_path("Transformer", path = path)$TransformerBlock
+  transformer <- importModule("Transformer")$Transformer
+  transformerBlock <- importModule("Transformer")$TransformerBlock
   
   fullTransformer <- transformer(
     feature_info = mockFeatureInfo,
@@ -79,7 +78,7 @@ class FeatureInfoMock:
 
 test_that("NoPositionalEncoding runs and is the baseline", {
   mockFeatureInfo <- featureInfoMock$FeatureInfoMock(max_time_id = 512L)
-  peFactory <- reticulate::import_from_path("PositionalEncodings", path = path)$NoPositionalEncoding
+  peFactory <- importModule("PositionalEncodings")$NoPositionalEncoding
   peModule <- peFactory()
   
   harness <- createTestHarness(peModule, mockFeatureInfo)
@@ -93,7 +92,7 @@ test_that("NoPositionalEncoding runs and is the baseline", {
 
 test_that("Additive PEs (Sinusoidal, Learnable, TapePE) run and modify output", {
   peClasses <- c("SinusoidalPE", "LearnablePE", "TapePE")
-  positionalEncodings <- reticulate::import_from_path("PositionalEncodings", path = path)
+  positionalEncodings <- importModule("PositionalEncodings")
   createPeModule <- positionalEncodings$create_positional_encoding_module
 
   mockFeatureInfo <- featureInfoMock$FeatureInfoMock(max_time_id = 512L)
@@ -125,7 +124,7 @@ test_that("Additive PEs (Sinusoidal, Learnable, TapePE) run and modify output", 
 test_that("Standard Attention PEs modify TransformerBlock output", {
   # This group includes ALL PEs that work with the default MultiHeadAttention
   peClasses <- c("RotaryPE", "RelativePE", "TemporalPE", "StochasticConvPE", "HybridRoPEConvPE", "ALiBiPE")
-  positionalEncodings <- reticulate::import_from_path("PositionalEncodings", path = path)
+  positionalEncodings <- importModule("PositionalEncodings")
   createPeModule <- positionalEncodings$create_positional_encoding_module
   
   mockFeatureInfo <- featureInfoMock$FeatureInfoMock(max_time_id = 512L)
@@ -164,7 +163,7 @@ test_that("Custom Attention PEs instantiate correctly and modify output", {
     "TUPE" = list(name = "TUPE", base_pe_config = list(name = "SinusoidalPE"), expected_attn = "TUPEMultiHeadAttention")
   )
   
-  positionalEncodings <- reticulate::import_from_path("PositionalEncodings", path = path)
+  positionalEncodings <- importModule("PositionalEncodings")
   createPeModule <- positionalEncodings$create_positional_encoding_module
   
   mockFeatureInfo <- featureInfoMock$FeatureInfoMock(max_time_id = 512L)
@@ -204,7 +203,7 @@ test_that("All PE modules handle asymmetric CLS token attention", {
     "TUPE", "TemporalPE", "HybridRoPEConvPE", "ALiBiPE"
   )
   
-  positionalEncodings <- reticulate::import_from_path("PositionalEncodings", path = path)
+  positionalEncodings <- importModule("PositionalEncodings")
   createPeModule <- positionalEncodings$create_positional_encoding_module
   
   mockFeatureInfo <- featureInfoMock$FeatureInfoMock(max_time_id = 512L)
@@ -244,7 +243,7 @@ test_that("All PE modules handle asymmetric CLS token attention", {
 
 test_that("Methods using dropout apply dropout", {
   peClassesWithDropout <- c("SinusoidalPE", "LearnablePE", "TapePE", "TemporalPE", "TUPE")
-  PositionalEncodings <- reticulate::import_from_path("PositionalEncodings", path = path)
+  PositionalEncodings <- importModule("PositionalEncodings")
   createPeModule <- PositionalEncodings$create_positional_encoding_module
   
   mockFeatureInfo <- featureInfoMock$FeatureInfoMock(max_time_id = 512L)

@@ -38,10 +38,7 @@ test_that("Estimator initialization works", {
   estimator <- newEstimator()
 
   # count parameters in both instances
-  path <- system.file("python", package = "DeepPatientLevelPrediction")
-  resNet <-
-    reticulate::import_from_path(modelParameters$modelType, 
-                                 path = path)[[modelParameters$modelType]]
+  resNet <- importModule(modelParameters$modelType)[[modelParameters$modelType]]
 
    testthat::expect_equal(
     sum(reticulate::iterate(estimator$model$parameters(),

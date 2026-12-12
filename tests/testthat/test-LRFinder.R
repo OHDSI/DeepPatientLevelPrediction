@@ -11,10 +11,7 @@ test_that("LR scheduler that changes per batch works", {
   optimizer <- torch$optim$AdamW(model$parameters(), lr = 1e-7)
 
 
-  exponentialSchedulerPerBatch <-
-    reticulate::import_from_path("LrFinder",
-      path = pythonPath
-    )$ExponentialSchedulerPerBatch
+  exponentialSchedulerPerBatch <- importModule("LrFinder")$ExponentialSchedulerPerBatch
   scheduler <- exponentialSchedulerPerBatch(optimizer,
     end_lr = 1e-2,
     num_iter = 5
